@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main, dev, test, prod]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Type check
+        run: npm run type-check
+      - name: Lint (non-blocking until the existing lint debt is cleared)
+        run: npm run lint
+        continue-on-error: true
+      - name: Unit tests
+        run: npx jest --passWithNoTests
+      - name: Build
+        run: npm run build
+        env:
+          VITE_SUPABASE_URL: https://example.supabase.co
+          VITE_SUPABASE_ANON_KEY: ci-placeholder
+          VITE_PROJECT_ID: ci-placeholder
+          VITE_FEDAPAY_SANDBOX_PUBLIC_KEY: ci-placeholder

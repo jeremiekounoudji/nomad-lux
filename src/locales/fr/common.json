@@ -1,5 +1,6 @@
 {
   "buttons": {
+    "loadMore": "Charger plus de propriétés",
     "save": "Enregistrer",
     "cancel": "Annuler",
     "delete": "Supprimer",

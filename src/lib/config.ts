@@ -1,5 +1,8 @@
-// Configuration for environment variables
-// All values are now required from environment variables - no fallbacks
+// Configuration from environment variables.
+//
+// SECURITY: every VITE_* variable is bundled into the browser. Only public values
+// (Supabase URL + anon key, FedaPay PUBLIC key) may live here. Secret keys, webhook
+// secrets and admin credentials belong in Supabase Edge Function secrets.
 
 function getRequiredEnvVar(name: string): string {
   const value = import.meta.env[name];
@@ -13,63 +16,38 @@ function getOptionalEnvVar(name: string): string {
   return import.meta.env[name] || '';
 }
 
+const isProduction = import.meta.env.MODE === 'production';
+const isDevelopment = import.meta.env.MODE === 'development';
+
+// FedaPay environment: 'live' only when explicitly requested, otherwise sandbox.
+const fedapayEnvironment: 'sandbox' | 'live' =
+  getOptionalEnvVar('VITE_FEDAPAY_ENV') === 'live' ? 'live' : 'sandbox';
+
+const fedapayPublicKey =
+  fedapayEnvironment === 'live'
+    ? getRequiredEnvVar('VITE_FEDAPAY_PUBLIC_KEY')
+    : getRequiredEnvVar('VITE_FEDAPAY_SANDBOX_PUBLIC_KEY');
+
 export const config = {
-  // Supabase Configuration
   supabase: {
     url: getRequiredEnvVar('VITE_SUPABASE_URL'),
     anonKey: getRequiredEnvVar('VITE_SUPABASE_ANON_KEY'),
     projectId: getRequiredEnvVar('VITE_PROJECT_ID'),
   },
 
-  // FedaPay Configuration
   fedapay: {
-    // Sandbox keys (for development/staging)
-    sandbox: {
-      publicKey: getRequiredEnvVar('VITE_FEDAPAY_SANDBOX_PUBLIC_KEY'),
-      secretKey: getRequiredEnvVar('VITE_FEDAPAY_SANDBOX_SECRET_KEY'),
-      webhookSecret: getOptionalEnvVar('VITE_FEDAPAY_SANDBOX_WEBHOOK_SECRET'),
+    environment: fedapayEnvironment,
+    current: {
+      publicKey: fedapayPublicKey,
     },
-    // Production keys
-    production: {
-      publicKey: getOptionalEnvVar('VITE_FEDAPAY_PRODUCTION_PUBLIC_KEY'),
-      secretKey: getOptionalEnvVar('VITE_FEDAPAY_PRODUCTION_SECRET_KEY'),
-      webhookSecret: getOptionalEnvVar('VITE_FEDAPAY_PRODUCTION_WEBHOOK_SECRET'),
-    },
-    // Current environment keys
-    get current() {
-      return config.isProduction ? this.production : this.sandbox;
-    },
-    // API Base URL
-    apiUrl: 'https://api.fedapay.com/v1',
   },
 
-  // Development Settings
-  isDevelopment:
-    import.meta.env.NODE_ENV === 'development' || import.meta.env.MODE === 'development',
-  isProduction: import.meta.env.NODE_ENV === 'production' || import.meta.env.MODE === 'production',
+  isDevelopment,
+  isProduction,
 
-  // Admin Test Credentials (for development only)
-  adminTest: {
-    email: getRequiredEnvVar('VITE_ADMIN_TEST_EMAIL'),
-    password: getRequiredEnvVar('VITE_ADMIN_TEST_PASSWORD'),
-  },
-
-  // App Configuration
   app: {
     name: 'Nomad Lux',
     description: 'Premium property rental platform',
     version: '1.0.0',
   },
 };
-
-// Debug logging for development
-if (config.isDevelopment) {
-  console.log('🔧 Config loaded:', {
-    supabaseUrl: config.supabase.url,
-    projectId: config.supabase.projectId,
-    isDevelopment: config.isDevelopment,
-    adminTestEmail: config.adminTest.email,
-    fedapayPublicKey: config.fedapay.current.publicKey,
-    timestamp: new Date().toISOString(),
-  });
-}

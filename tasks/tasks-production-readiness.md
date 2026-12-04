@@ -1,0 +1,61 @@
+# Production Readiness Tasks
+
+Note: Supabase changes were applied directly through MCP (no SQL/function files are kept in the repo); see docs/ProductionReadinessManualSteps.md section 0.
+Source: project + Supabase audit (project `NomadLux`, ref `hdeklulcgzuhbdusasky`).
+Legend: `[x]` done in repo, `[ ]` open, **(MANUAL)** needs a human step, see `docs/ProductionReadinessManualSteps.md`.
+Items marked "(applied live)" / "(deployed)" were applied to the live Supabase project through MCP.
+
+## 1. Security: client-side secrets
+- [x] 1.1 Remove FedaPay secret keys and admin test credentials from `src/lib/config.ts` (anything `VITE_*` ships to the browser)
+- [x] 1.2 Add `.env.example` listing only public variables
+- [ ] 1.3 **(MANUAL)** Rotate FedaPay keys and any admin password that was ever in a `VITE_*` variable; set server secrets in Supabase
+- [x] 1.4 Remove published test admin credentials from README
+
+## 2. Security: database access (RLS)
+- [x] 2.1 (applied live) RLS enabled on all 14 public tables with least-privilege policies
+- [x] 2.2 Fix `refund_requests` policies (compared `guest_id` to `auth.uid()` instead of `users.id`)
+- [x] 2.3 Trigger blocking self-escalation of `user_role` and other protected `users` columns
+- [x] 2.4 Trigger restricting booking status transitions by role
+- [x] 2.5 Trigger blocking client writes to payment status/amount columns
+- [x] 2.6 Dropped `get_anon_key` / `get_edge_function_url` public exposure
+- [x] 2.7 Revoke `EXECUTE` from `anon`/`PUBLIC` on money/admin SECURITY DEFINER functions; pin `search_path`
+- [x] 2.8 Make `admin_booking_search_view` `security_invoker`
+- [x] 2.9 Applied to the live project after a rolled-back dry run and a rolled-back policy smoke test; **(MANUAL)** run the smoke-test list in the guide
+- [ ] 2.10 **(MANUAL)** Create admin accounts by hand (self-registration removed)
+
+- [x] 2.11 (applied live) Profile creation moved to `on_auth_user_created` trigger; client insert policy dropped; client signup updated
+
+## 3. Security: admin access
+- [x] 3.1 Remove public admin self-registration (page + route)
+- [x] 3.2 Fix `approvePayout` auth (`getUser(jwt)`), restrict CORS, role from DB not client metadata
+- [ ] 3.3 **(MANUAL)** Download and review `requestPayout`, `request-payout`, `create-fedapay-payment-intent` (source not readable via API)
+
+## 4. Payments
+- [x] 4.1 (deployed) `verify-fedapay-payment` edge function (server-side check against FedaPay API)
+- [x] 4.2 (deployed) `fedapay-webhook` edge function (signature-verified, sets payment + booking status)
+- [x] 4.3 Client stops writing `completed`/`confirmed`; calls verify function instead
+- [ ] 4.4 **(MANUAL)** Set function secrets and register the webhook URL in the FedaPay dashboard (functions are already deployed)
+- [ ] 4.5 End-to-end test in FedaPay sandbox (needs your sandbox keys)
+
+## 5. Code quality / build
+- [x] 5.1 Strip `console.*` in production builds (esbuild `drop`), remove config/key logging
+- [x] 5.2 `tsc` and `npm run build` pass (README claim was stale). Lint still has ~750 existing errors (jsx-no-literals, no-explicit-any); CI lint is non-blocking
+- [ ] 5.3 Implement forgot-password
+- [ ] 5.4 Finish remaining TODO stubs (liked-properties actions, search suggestions, map picker, admin messaging)
+- [x] 5.5 Delete stray `tatus` file
+
+## 6. Tests, CI, deploy
+- [ ] 6.1 Unit tests for refund/price helpers and payment verification mapping
+- [x] 6.2 GitHub Actions: install, type-check, lint, test, build
+- [x] 6.3 `vercel.json` with SPA rewrite and security headers
+- [ ] 6.4 **(MANUAL)** Create staging Supabase project/branch; configure deploy env vars
+
+## 7. Supabase project hygiene
+- [ ] 7.1 **(MANUAL)** Enable leaked-password protection, shorten OTP expiry
+- [ ] 7.2 **(MANUAL)** Upgrade Postgres (security patches available)
+- [ ] 7.3 **(MANUAL)** `supabase db pull` to capture the live schema; redeploy edge functions from git
+- [ ] 7.4 **(MANUAL)** Remove duplicate `request-payout` function; enable backups/PITR
+
+## 8. Documentation
+- [x] 8.1 Correct README (FedaPay, Leaflet, no PWA/messaging/Stripe claims)
+- [x] 8.2 Manual steps guide (`docs/ProductionReadinessManualSteps.md`)

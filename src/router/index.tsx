@@ -8,7 +8,6 @@ import HomePage from '../pages/HomePage';
 import LoginPage from '../pages/LoginPage';
 import RegisterPage from '../pages/RegisterPage';
 import { AdminLoginPage } from '../pages/AdminLoginPage';
-import { AdminRegisterPage } from '../pages/AdminRegisterPage';
 import { AdminPage } from '../pages/AdminPage';
 import CreatePropertyPage from '../pages/CreatePropertyPage';
 import EditPropertyPage from '../pages/EditPropertyPage';
@@ -103,10 +102,6 @@ const routes = [
         element: guardRoute(<AdminLoginPage />),
       },
       {
-        path: ROUTES.ADMIN_REGISTER,
-        element: guardRoute(<AdminRegisterPage />),
-      },
-      {
         path: ROUTES.HELP,
         element: <HelpPage />,
       },
@@ -120,7 +115,11 @@ const routes = [
 
 // Convert AppRoute to RouteObject by removing custom properties
 const convertToRouteObject = (appRoute: AppRoute): RouteObject => {
-  const { requireAuth: _requireAuth, requireAdmin: _requireAdmin, layout: _layout, children, ...routeObject } = appRoute;
+  const { children, ...rest } = appRoute;
+  // Strip the custom route metadata so only react-router fields remain
+  const routeObject = Object.fromEntries(
+    Object.entries(rest).filter(([key]) => !['requireAuth', 'requireAdmin', 'layout'].includes(key))
+  );
 
   const converted: RouteObject = {
     ...routeObject,

@@ -18,7 +18,6 @@ import SearchPage from './SearchPage';
 import HelpPage from './HelpPage';
 import TermsPage from './TermsPage';
 import { AdminLoginPage } from './AdminLoginPage';
-import { AdminRegisterPage } from './AdminRegisterPage';
 import { AdminPage } from './AdminPage';
 import { useAuthStore } from '../lib/stores/authStore';
 import { useAdminSettings } from '../hooks/useAdminSettings';
@@ -50,6 +49,11 @@ interface PopularPlace {
     lng: number;
   };
 }
+
+const BRAND_INITIALS = 'NL';
+const EMPTY_ICON = '🏠';
+const PIN_ICON = '📍';
+const PARTY_ICON = '🎉';
 
 const HomePage: React.FC = () => {
   const { t } = useTranslation(['property', 'common', 'home']);
@@ -449,7 +453,7 @@ const HomePage: React.FC = () => {
       <div className="flex min-h-screen items-center justify-center bg-gray-50">
         <div className="text-center">
           <div className="mx-auto mb-4 flex size-16 animate-pulse items-center justify-center rounded-full bg-primary-500">
-            <span className="text-xl font-bold text-white">NL</span>
+            <span className="text-xl font-bold text-white">{BRAND_INITIALS}</span>
           </div>
           <h2 className="mb-2 text-xl font-semibold text-gray-900">
             {t('common.messages.loading')}
@@ -530,8 +534,6 @@ const HomePage: React.FC = () => {
       return <SearchPage />;
     case 'admin-login':
       return <AdminLoginPage />;
-    case 'admin-register':
-      return <AdminRegisterPage />;
     case 'admin':
       return <AdminPage />;
     case 'wallet':
@@ -627,7 +629,7 @@ const HomePage: React.FC = () => {
             <div className="col-span-full">
               <div className="py-12 text-center">
                 <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-full bg-gray-100">
-                  <span className="text-2xl text-gray-400">🏠</span>
+                  <span className="text-2xl text-gray-400">{EMPTY_ICON}</span>
                 </div>
                 <h3 className="mb-2 text-lg font-semibold text-gray-900">
                   {t('messages.noProperties')}
@@ -635,7 +637,7 @@ const HomePage: React.FC = () => {
                 <p className="mb-4 text-gray-600">{t('messages.noPropertiesInArea')}</p>
                 <div className="flex justify-center gap-3">
                   <Button variant="flat" color="primary" onPress={() => getUserLocation()}>
-                    📍 {t('common.buttons.updateLocation')}
+                    {PIN_ICON} {t('common.buttons.updateLocation')}
                   </Button>
                   <Button
                     variant="flat"
@@ -666,7 +668,7 @@ const HomePage: React.FC = () => {
                     onPress={loadMoreProperties}
                     isLoading={isLoadingMore}
                   >
-                    Load More Properties
+                    {t('common.buttons.loadMore', { defaultValue: 'Load More Properties' })}
                   </Button>
                 </div>
               )}
@@ -676,7 +678,9 @@ const HomePage: React.FC = () => {
           {/* End of feed indicator */}
           {!hasNextPage && properties.length > 0 && (
             <div className="col-span-1 py-8 text-center md:col-span-2 lg:col-span-4">
-              <p className="text-gray-500">🎉 {t('messages.seenAllProperties')}</p>
+              <p className="text-gray-500">
+                {PARTY_ICON} {t('messages.seenAllProperties')}
+              </p>
               <Button
                 variant="light"
                 size="sm"

@@ -7,6 +7,12 @@ import { useFedaPayPayment } from '../../hooks/useFedaPayPayment';
 import { useBookingManagement } from '../../hooks/useBookingManagement';
 import { useTranslation } from '../../lib/stores/translationStore';
 
+interface PaymentBooking {
+  id: string;
+  total_amount: number;
+  properties?: { title?: string };
+}
+
 interface PaymentButtonProps {
   booking: {
     id: string;
@@ -15,7 +21,7 @@ interface PaymentButtonProps {
       title?: string;
     };
   };
-  onPaymentSuccess?: (booking: any) => void;
+  onPaymentSuccess?: (booking: PaymentBooking) => void;
   onPaymentError?: (error: string) => void;
   className?: string;
   children?: React.ReactNode;
@@ -34,22 +40,28 @@ export const PaymentButton: React.FC<PaymentButtonProps> = ({
   size = 'lg',
   disabled = false,
   variant = 'solid',
-  color = 'primary'
+  color = 'primary',
 }) => {
   const { t } = useTranslation(['booking', 'common']);
   const [isCreatingRecord, setIsCreatingRecord] = useState(false);
   const [paymentRecordCreated, setPaymentRecordCreated] = useState(false);
   const [shouldTriggerPayment, setShouldTriggerPayment] = useState(false);
-  const fedaButtonRef = useRef<any>(null);
-  
-  const { createPaymentRecord, handlePaymentComplete, error, resetPayment } = useFedaPayPayment();
+  const fedaButtonRef = useRef<FedaCheckoutButton>(null);
+
+  const {
+    paymentData: activePayment,
+    createPaymentRecord,
+    handlePaymentComplete,
+    error,
+    resetPayment,
+  } = useFedaPayPayment();
   const { loadGuestBookings } = useBookingManagement();
 
   console.log('🔧 [PaymentButton] Rendered', {
     bookingId: booking.id,
     amount: booking.total_amount,
     isCreatingRecord,
-    paymentRecordCreated
+    paymentRecordCreated,
   });
 
   // Handle the initial button click - create payment record first
@@ -60,7 +72,7 @@ export const PaymentButton: React.FC<PaymentButtonProps> = ({
 
     console.log('💰 [PaymentButton] Pay Now clicked', {
       bookingId: booking.id,
-      amount: booking.total_amount
+      amount: booking.total_amount,
     });
 
     setIsCreatingRecord(true);
@@ -71,14 +83,16 @@ export const PaymentButton: React.FC<PaymentButtonProps> = ({
         booking_id: booking.id,
         amount: booking.total_amount,
         currency: 'XOF', // Default currency - could be made dynamic
-        description: t('booking.payment.description', { title: booking.properties?.title ?? t('booking.labels.property') }),
+        description: t('booking.payment.description', {
+          title: booking.properties?.title ?? t('booking.labels.property'),
+        }),
       });
 
       if (paymentData) {
         console.log('✅ [PaymentButton] Payment record created, triggering FedaPay modal', {
-          paymentIntentId: paymentData.payment_intent_id
+          paymentIntentId: paymentData.payment_intent_id,
         });
-        
+
         setPaymentRecordCreated(true);
         setShouldTriggerPayment(true);
       } else {
@@ -94,98 +108,125 @@ export const PaymentButton: React.FC<PaymentButtonProps> = ({
     } finally {
       setIsCreatingRecord(false);
     }
-  }, [booking, createPaymentRecord, isCreatingRecord, paymentRecordCreated, disabled, onPaymentError, resetPayment]);
+  }, [
+    booking,
+    createPaymentRecord,
+    isCreatingRecord,
+    paymentRecordCreated,
+    disabled,
+    onPaymentError,
+    resetPayment,
+  ]);
 
   // Handle FedaPay completion
-  const handleFedaPayComplete = useCallback(async (response: any) => {
-    console.log('🎯 [PaymentButton] FedaPay completed', response);
-    
-    try {
-      await handlePaymentComplete(response);
-      
-      // Check for successful payment
-      if (response.transaction?.status === 'approved' || response.transaction?.approved_at) {
-        console.log('✅ [PaymentButton] Payment successful');
-        toast.success(t('booking.messages.paymentSuccess'));
-        // Refresh bookings to get updated booking status
-        console.log('🔄 [PaymentButton] Refetching bookings after successful payment');
-        try {
-          await loadGuestBookings();
-          console.log('✅ [PaymentButton] Bookings refetched successfully');
-        } catch (refetchError) {
-          console.error('❌ [PaymentButton] Failed to refetch bookings:', refetchError);
-        }
-        // Close FedaPay modal if it is still open
-        try {
-          if (fedaButtonRef.current && typeof (fedaButtonRef.current as any).close === 'function') {
-            (fedaButtonRef.current as any).close();
-            console.log('✅ [PaymentButton] FedaPay modal closed via ref');
-          } else {
-            const closeSelectorCandidates = ['.fedapay-modal .close', '.fp-close', '.fedapay-modal__close'];
-            for (const selector of closeSelectorCandidates) {
-              const closeBtn = document.querySelector(selector) as HTMLElement | null;
-              if (closeBtn) {
-                closeBtn.click();
-                console.log(`✅ [PaymentButton] FedaPay modal closed via selector: ${selector}`);
-                break;
+  const handleFedaPayComplete = useCallback(
+    async (response: Parameters<typeof handlePaymentComplete>[0]) => {
+      console.log('🎯 [PaymentButton] FedaPay completed', response);
+
+      try {
+        // Success is decided by the server-side verification, not by the browser's widget response
+        const verified = await handlePaymentComplete(response);
+
+        if (verified === 'completed') {
+          console.log('✅ [PaymentButton] Payment successful');
+          toast.success(t('booking.messages.paymentSuccess'));
+          // Refresh bookings to get updated booking status
+          console.log('🔄 [PaymentButton] Refetching bookings after successful payment');
+          try {
+            await loadGuestBookings();
+            console.log('✅ [PaymentButton] Bookings refetched successfully');
+          } catch (refetchError) {
+            console.error('❌ [PaymentButton] Failed to refetch bookings:', refetchError);
+          }
+          // Close FedaPay modal if it is still open
+          try {
+            const closable = fedaButtonRef.current as unknown as { close?: () => void } | null;
+            if (closable && typeof closable.close === 'function') {
+              closable.close();
+              console.log('✅ [PaymentButton] FedaPay modal closed via ref');
+            } else {
+              const closeSelectorCandidates = [
+                '.fedapay-modal .close',
+                '.fp-close',
+                '.fedapay-modal__close',
+              ];
+              for (const selector of closeSelectorCandidates) {
+                const closeBtn = document.querySelector(selector) as HTMLElement | null;
+                if (closeBtn) {
+                  closeBtn.click();
+                  console.log(`✅ [PaymentButton] FedaPay modal closed via selector: ${selector}`);
+                  break;
+                }
               }
             }
+          } catch (closeErr) {
+            console.warn(
+              '⚠️ [PaymentButton] Unable to programmatically close FedaPay modal:',
+              closeErr
+            );
           }
-        } catch (closeErr) {
-          console.warn('⚠️ [PaymentButton] Unable to programmatically close FedaPay modal:', closeErr);
+          onPaymentSuccess?.(booking);
+        } else {
+          // Handle failed/cancelled payments
+          console.log('❌ [PaymentButton] Payment failed or cancelled', {
+            status: response.transaction?.status,
+            reason: response.reason,
+            errorCode: response.transaction?.last_error_code,
+          });
+
+          let errorMessage = t('booking.payment.notCompleted');
+
+          if (response.reason === 'DIALOG DISMISSED') {
+            errorMessage = t('booking.payment.cancelledByUser');
+          } else if (response.transaction?.status === 'canceled') {
+            errorMessage = t('booking.payment.cancelledWithReason', {
+              reason: response.transaction?.last_error_code || t('booking.payment.unknownReason'),
+            });
+          } else if (response.transaction?.status === 'declined') {
+            errorMessage = t('booking.payment.declinedWithReason', {
+              reason:
+                response.transaction?.last_error_code || t('booking.payment.transactionDeclined'),
+            });
+          } else if (response.transaction?.last_error_code) {
+            errorMessage = t('booking.payment.failedWithCode', {
+              code: response.transaction.last_error_code,
+            });
+          }
+
+          // Show toast notification for payment failure
+          toast.error(errorMessage);
+
+          // Refetch user bookings to update the UI with the new payment-failed status
+          console.log('🔄 [PaymentButton] Refetching bookings after payment failure');
+          try {
+            await loadGuestBookings();
+            console.log('✅ [PaymentButton] Bookings refetched successfully');
+          } catch (refetchError) {
+            console.error('❌ [PaymentButton] Failed to refetch bookings:', refetchError);
+          }
+
+          onPaymentError?.(errorMessage);
         }
-        onPaymentSuccess?.(booking);
-      } else {
-        // Handle failed/cancelled payments
-        console.log('❌ [PaymentButton] Payment failed or cancelled', {
-          status: response.transaction?.status,
-          reason: response.reason,
-          errorCode: response.transaction?.last_error_code
-        });
-        
-        let errorMessage = t('booking.payment.notCompleted');
-        
-        if (response.reason === 'DIALOG DISMISSED') {
-          errorMessage = t('booking.payment.cancelledByUser');
-        } else if (response.transaction?.status === 'canceled') {
-          errorMessage = t('booking.payment.cancelledWithReason', { reason: response.transaction?.last_error_code || t('booking.payment.unknownReason') });
-        } else if (response.transaction?.status === 'declined') {
-          errorMessage = t('booking.payment.declinedWithReason', { reason: response.transaction?.last_error_code || t('booking.payment.transactionDeclined') });
-        } else if (response.transaction?.last_error_code) {
-          errorMessage = t('booking.payment.failedWithCode', { code: response.transaction.last_error_code });
-        }
-        
-        // Show toast notification for payment failure
+      } catch (err) {
+        console.error('❌ [PaymentButton] Error handling payment completion:', err);
+        const errorMessage =
+          err instanceof Error ? err.message : t('booking.payment.completionFailed');
         toast.error(errorMessage);
-        
-        // Refetch user bookings to update the UI with the new payment-failed status
-        console.log('🔄 [PaymentButton] Refetching bookings after payment failure');
-        try {
-          await loadGuestBookings();
-          console.log('✅ [PaymentButton] Bookings refetched successfully');
-        } catch (refetchError) {
-          console.error('❌ [PaymentButton] Failed to refetch bookings:', refetchError);
-        }
-        
         onPaymentError?.(errorMessage);
+      } finally {
+        // Reset state for potential retry
+        setPaymentRecordCreated(false);
+        setShouldTriggerPayment(false);
       }
-    } catch (err) {
-      console.error('❌ [PaymentButton] Error handling payment completion:', err);
-      const errorMessage = err instanceof Error ? err.message : t('booking.payment.completionFailed');
-      toast.error(errorMessage);
-      onPaymentError?.(errorMessage);
-    } finally {
-      // Reset state for potential retry
-      setPaymentRecordCreated(false);
-      setShouldTriggerPayment(false);
-    }
-  }, [booking, handlePaymentComplete, onPaymentSuccess, onPaymentError, loadGuestBookings]);
+    },
+    [booking, handlePaymentComplete, onPaymentSuccess, onPaymentError, loadGuestBookings]
+  );
 
   // Effect to trigger FedaPay button click after payment record is created
   useEffect(() => {
     if (shouldTriggerPayment) {
       console.log('🎯 [PaymentButton] Triggering FedaPay button click');
-      
+
       // Option 3: DOM Query + Force Click
       const attemptClick = () => {
         // Try multiple selectors to find the actual FedaPay button
@@ -194,9 +235,9 @@ export const PaymentButton: React.FC<PaymentButtonProps> = ({
           '.fedapay-button-hidden',
           '[data-fedapay-button]',
           'button[class*="fedapay"]',
-          'button[onclick*="fedapay"]'
+          'button[onclick*="fedapay"]',
         ];
-        
+
         for (const selector of selectors) {
           const fedaButton = document.querySelector(selector) as HTMLButtonElement;
           if (fedaButton) {
@@ -210,17 +251,19 @@ export const PaymentButton: React.FC<PaymentButtonProps> = ({
             }
           }
         }
-        
+
         console.log('⚠️ [PaymentButton] No FedaPay button found, retrying...');
         return false;
       };
-      
+
       // Try immediately
       if (!attemptClick()) {
         // If not found immediately, try again after a short delay
         setTimeout(() => {
           if (!attemptClick()) {
-            console.error('❌ [PaymentButton] Failed to find and trigger FedaPay button after retry');
+            console.error(
+              '❌ [PaymentButton] Failed to find and trigger FedaPay button after retry'
+            );
             toast.error(t('booking.payment.openModalFailed'));
             onPaymentError?.(t('booking.payment.openModalFailed'));
           }
@@ -254,31 +297,39 @@ export const PaymentButton: React.FC<PaymentButtonProps> = ({
         isLoading={isCreatingRecord}
         disabled={disabled || isCreatingRecord}
       >
-        {isCreatingRecord ? t('booking.payment.processing') : (children ?? t('booking.actions.payNow'))}
+        {isCreatingRecord
+          ? t('booking.payment.processing')
+          : (children ?? t('booking.actions.payNow'))}
       </Button>
 
       {/* Hidden FedaCheckoutButton that gets triggered programmatically */}
       {paymentRecordCreated && (
-        <div 
+        <div
           style={{ position: 'absolute', left: '-9999px', top: '-9999px' }}
           data-fedapay-container="true"
         >
-              <FedaCheckoutButton
+          <FedaCheckoutButton
             ref={fedaButtonRef}
             options={{
               public_key: config.fedapay.current.publicKey,
               transaction: {
                 amount: booking.total_amount,
-                    description: t('booking.payment.description', { title: booking.properties?.title ?? t('booking.labels.property') })
+                custom_metadata: {
+                  payment_intent_id: activePayment?.payment_intent_id,
+                  booking_id: booking.id,
+                },
+                description: t('booking.payment.description', {
+                  title: booking.properties?.title ?? t('booking.labels.property'),
+                }),
               },
               currency: {
-                iso: 'XOF'
+                iso: 'XOF',
               },
               button: {
                 class: 'fedapay-button-hidden',
-                    text: t('booking.payment.payWithFedaPay')
+                text: t('booking.payment.payWithFedaPay'),
               },
-              onComplete: handleFedaPayComplete
+              onComplete: handleFedaPayComplete,
             }}
           />
         </div>
@@ -287,4 +338,4 @@ export const PaymentButton: React.FC<PaymentButtonProps> = ({
   );
 };
 
-export default PaymentButton; 
+export default PaymentButton;

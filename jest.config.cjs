@@ -38,9 +38,6 @@ module.exports = {
         VITE_SUPABASE_ANON_KEY: 'test-key',
         VITE_PROJECT_ID: 'test-project',
         VITE_FEDAPAY_SANDBOX_PUBLIC_KEY: 'test-fedapay-key',
-        VITE_FEDAPAY_SANDBOX_SECRET_KEY: 'test-fedapay-secret',
-        VITE_ADMIN_TEST_EMAIL: 'admin@test.com',
-        VITE_ADMIN_TEST_PASSWORD: 'test123',
         NODE_ENV: 'test'
       }
     }

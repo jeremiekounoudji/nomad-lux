@@ -14,10 +14,10 @@ A modern, Instagram-inspired luxury property booking platform built with React, 
 ### 🏠 **Core Platform**
 - **Property Management**: Advanced search, filtering, and booking system
 - **User Authentication**: Secure sign-up/sign-in with email verification
-- **Real-time Messaging**: Host-guest communication with instant notifications
-- **Payment Integration**: Secure payments with Stripe Connect
+- **Notifications**: In-app notifications driven by database triggers
+- **Payment Integration**: Mobile money and card payments with FedaPay (server-verified)
 - **Review System**: Comprehensive rating and review management
-- **Geolocation Services**: Map integration with location-based search
+- **Geolocation Services**: OpenStreetMap/Leaflet maps with location-based search
 
 ### 👨‍💼 **Admin Panel**
 - **Dashboard Analytics**: Real-time metrics and revenue tracking
@@ -29,7 +29,6 @@ A modern, Instagram-inspired luxury property booking platform built with React, 
 
 ### 📱 **User Experience**
 - **Mobile-First Design**: Instagram-inspired UI with bottom navigation
-- **Progressive Web App**: Offline support and native app-like experience
 - **Dark/Light Mode**: Automatic theme switching based on user preference
 - **Multi-language Support**: Internationalization ready
 - **Accessibility**: WCAG 2.1 AA compliant
@@ -41,8 +40,8 @@ A modern, Instagram-inspired luxury property booking platform built with React, 
 Frontend:     React 18 + TypeScript + Vite
 Styling:      Tailwind CSS + Hero UI Components
 Backend:      Supabase (PostgreSQL + Auth + Storage + Edge Functions)
-Payments:     Stripe Connect
-Maps:         Google Maps API
+Payments:     FedaPay (verified server-side by Supabase Edge Functions)
+Maps:         Leaflet + OpenStreetMap
 Deployment:   Vercel (Frontend) + Supabase (Backend)
 ```
 
@@ -77,7 +76,7 @@ nomad-lux/
 - Node.js 18+ and npm/yarn
 - Git
 - Supabase account
-- Stripe account (for payments)
+- FedaPay account (for payments)
 
 ### **Installation**
 ```bash
@@ -94,24 +93,14 @@ cp .env.example .env.local
 # Configure your environment variables in .env.local
 # VITE_SUPABASE_URL=your_supabase_url
 # VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
-# VITE_STRIPE_PUBLISHABLE_KEY=your_stripe_key
+# VITE_FEDAPAY_SANDBOX_PUBLIC_KEY=your_fedapay_public_key
 
 # Start development server
 npm run dev
 ```
 
 ### **Environment Setup**
-The project uses a fallback configuration system. If `.env` files are not available, update `src/lib/config.ts` with your credentials:
-
-```typescript
-export const config = {
-  supabase: {
-    url: 'your_supabase_url',
-    anonKey: 'your_supabase_anon_key'
-  },
-  // ... other configurations
-}
-```
+Copy `.env.example` to `.env.local` and fill in the public values. All variables are required at startup (see `src/lib/config.ts`). Never put secret keys in `VITE_*` variables; they are bundled into the browser. Server secrets live in Supabase Edge Function secrets, see `docs/ProductionReadinessManualSteps.md`.
 
 ## 🌿 Branch Workflow
 
@@ -216,12 +205,8 @@ xl: 1280px   # Extra large devices
 
 ## 🧪 Testing
 
-### **Test Admin Account**
-```
-Email: admin@nomadlux.com
-Password: admin123
-Role: admin
-```
+### **Admin accounts**
+Admin accounts cannot be self-registered. Promote an existing user by setting `users.user_role = 'admin'` from the Supabase dashboard (see the manual steps guide).
 
 ### **Testing Strategy**
 - **Unit Tests**: Component and utility function testing
@@ -278,12 +263,9 @@ Comprehensive documentation is available in the `/docs` directory:
 
 ## 🐛 Known Issues
 
-Current TypeScript errors (269 total):
-- Unused import warnings (TS6133) - Non-blocking
-- Hero UI SelectItem value prop issues - Cosmetic
-- Missing optional fields in some interfaces - Minor
-
-These issues don't affect functionality and will be resolved in upcoming releases.
+- ESLint reports ~750 existing errors (hard-coded JSX strings, `any` types). CI runs lint as non-blocking until this is cleared.
+- Unit-test coverage is minimal (tutorial store/hook only).
+- Remaining TODO stubs: forgot-password, liked-properties actions, search suggestions, map picker for property location, admin-to-user messaging.
 
 ## 📄 License
 
