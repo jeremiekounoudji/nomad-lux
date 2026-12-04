@@ -2,34 +2,34 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from '../lib/stores/translationStore';
 import { useAmenitiesTranslation, useContentTranslation } from '../hooks/useTranslatedContent';
-import { 
-  ArrowLeft, 
-  Heart, 
-  Share,
-  AlertCircle
-} from 'lucide-react'
-import { 
-  Button, 
-  useDisclosure
-} from '@heroui/react'
-import { 
+import { ArrowLeft, Heart, Share, AlertCircle } from 'lucide-react';
+import { Button, useDisclosure } from '@heroui/react';
+import {
   ContactHostModal,
   BookingConfirmationModal,
   BookingSuccessModal,
-  BookingErrorModal
-} from '../components/shared/modals'
-import { BookingLoadingOverlay, PropertyHeader, PropertyMediaGallery, PropertyAmenities, PropertyHostInfo, PropertyBookingCard } from '../components/shared'
-import { LazyMapWrapper } from '../components/map'
-import { usePropertySettings } from '../hooks/usePropertySettings'
-import { useBookingFlow } from '../hooks/useBookingFlow'
-import { usePropertyShare } from '../hooks/usePropertyShare'
-import { useAuthStore } from '../lib/stores/authStore'
-import { useBookingStore } from '../lib/stores/bookingStore'
-import { calculateBookingPrice } from '../utils/priceCalculation'
-import { updatePropertyMetaTags, resetDefaultMetaTags } from '../utils/shareUtils'
-import type { MapCoordinates } from '../interfaces/Map'
-import toast from 'react-hot-toast'
-import { usePropertyLike } from '../hooks/usePropertyLike'
+  BookingErrorModal,
+} from '../components/shared/modals';
+import {
+  BookingLoadingOverlay,
+  PropertyHeader,
+  PropertyMediaGallery,
+  PropertyAmenities,
+  PropertyHostInfo,
+  PropertyBookingCard,
+} from '../components/shared';
+import { LazyMapWrapper } from '../components/map';
+import { usePropertySettings } from '../hooks/usePropertySettings';
+import { PropertySettings } from '../interfaces/PropertySettings';
+import { useBookingFlow } from '../hooks/useBookingFlow';
+import { usePropertyShare } from '../hooks/usePropertyShare';
+import { useAuthStore } from '../lib/stores/authStore';
+import { useBookingStore } from '../lib/stores/bookingStore';
+import { calculateBookingPrice } from '../utils/priceCalculation';
+import { updatePropertyMetaTags, resetDefaultMetaTags } from '../utils/shareUtils';
+import type { MapCoordinates } from '../interfaces/Map';
+import toast from 'react-hot-toast';
+import { usePropertyLike } from '../hooks/usePropertyLike';
 import { usePropertyStore } from '../lib/stores/propertyStore';
 import { PropertyCardSkeleton } from '../components/shared';
 import { useReview } from '../hooks/useReview';
@@ -38,7 +38,6 @@ import CreateReviewModal from '../components/shared/modals/CreateReviewModal';
 import EditReviewModal from '../components/shared/modals/EditReviewModal';
 import DeleteReviewModal from '../components/shared/modals/DeleteReviewModal';
 import PropertyReviewSummary from '../components/shared/PropertyReviewSummary';
-
 
 const PropertyDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -49,7 +48,7 @@ const PropertyDetailPage: React.FC = () => {
   // Simple property resolution: if selectedProperty exists and matches URL, use it
   // Otherwise, we need to redirect since we can't fetch individual properties yet
   const property = selectedProperty && selectedProperty.id === id ? selectedProperty : null;
-  
+
   // Add comprehensive logging for property data and unavailable dates
   useEffect(() => {
     if (property) {
@@ -61,7 +60,9 @@ const PropertyDetailPage: React.FC = () => {
         unavailable_dates: property.unavailable_dates,
         unavailable_dates_count: property.unavailable_dates?.length || 0,
         unavailable_dates_sample: property.unavailable_dates?.slice(0, 3) || [],
-        has_unavailable_dates: Boolean(property.unavailable_dates && property.unavailable_dates.length > 0)
+        has_unavailable_dates: Boolean(
+          property.unavailable_dates && property.unavailable_dates.length > 0
+        ),
       });
 
       // Log each unavailable date for debugging
@@ -72,7 +73,9 @@ const PropertyDetailPage: React.FC = () => {
           console.log(`  ${index + 1}. Full datetime: ${date} | Date only: ${dateOnly}`);
         });
       } else {
-        console.log('📅 PropertyDetailPage - No unavailable dates found (this might be correct if the property has no bookings)');
+        console.log(
+          '📅 PropertyDetailPage - No unavailable dates found (this might be correct if the property has no bookings)'
+        );
       }
 
       // Log property structure for debugging
@@ -80,13 +83,13 @@ const PropertyDetailPage: React.FC = () => {
         has_unavailable_dates_property: 'unavailable_dates' in property,
         unavailable_dates_type: typeof property.unavailable_dates,
         is_array: Array.isArray(property.unavailable_dates),
-        raw_value: property.unavailable_dates
+        raw_value: property.unavailable_dates,
       });
     } else {
       console.log('❌ PropertyDetailPage - No property data available');
     }
   }, [property]);
-  
+
   // Handle back navigation - immediate response
   const handleBack = () => {
     console.log('🔙 Back button clicked, navigating back immediately');
@@ -102,7 +105,7 @@ const PropertyDetailPage: React.FC = () => {
     if (property) {
       updatePropertyMetaTags(property);
     }
-    
+
     return () => {
       resetDefaultMetaTags();
     };
@@ -114,18 +117,16 @@ const PropertyDetailPage: React.FC = () => {
   const errorState = null; // Placeholder for error state
 
   // Rest of component state remains the same...
-  const [currentImageIndex, setCurrentImageIndex] = useState(0)
-  const [mediaType, setMediaType] = useState<'image' | 'video'>('image')
-  const [currentVideoIndex, setCurrentVideoIndex] = useState(0)
-  const [checkIn, setCheckIn] = useState('')
-  const [checkOut, setCheckOut] = useState('')
-  const [checkInTime, setCheckInTime] = useState('15:00')
-  const [checkOutTime, setCheckOutTime] = useState('11:00')
-  const [guests, setGuests] = useState(1)
-  const [specialRequests, setSpecialRequests] = useState('')
+  const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const [mediaType, setMediaType] = useState<'image' | 'video'>('image');
+  const [currentVideoIndex, setCurrentVideoIndex] = useState(0);
+  const [checkIn, setCheckIn] = useState('');
+  const [checkOut, setCheckOut] = useState('');
+  const [checkInTime, setCheckInTime] = useState('15:00');
+  const [checkOutTime, setCheckOutTime] = useState('11:00');
+  const [guests, setGuests] = useState(1);
+  const [specialRequests, setSpecialRequests] = useState('');
   // const [isLiked, setIsLiked] = useState(property?.is_liked); // Commented out to avoid unused variable warning
-
-
 
   // Translation hooks
   // const { translation: propertyTypeTranslation } = usePropertyTypeTranslation(property?.property_type || '') // Commented out to avoid unused variable warning
@@ -134,14 +135,14 @@ const PropertyDetailPage: React.FC = () => {
     property?.id || '',
     'title',
     property?.title || ''
-  )
+  );
   const { translatedContent: translatedDescription } = useContentTranslation(
     'property',
     property?.id || '',
     'description',
     property?.description || ''
-  )
-  const { translations: amenityTranslations } = useAmenitiesTranslation(property?.amenities || [])
+  );
+  const { translations: amenityTranslations } = useAmenitiesTranslation(property?.amenities || []);
 
   const nextMedia = () => {
     if (!property) return;
@@ -154,14 +155,14 @@ const PropertyDetailPage: React.FC = () => {
           setCurrentImageIndex(0);
         }
       } else {
-        setCurrentImageIndex(prev => prev + 1);
+        setCurrentImageIndex((prev) => prev + 1);
       }
     } else {
       if (currentVideoIndex === property.videos.length - 1) {
         setMediaType('image');
         setCurrentImageIndex(0);
       } else {
-        setCurrentVideoIndex(prev => prev + 1);
+        setCurrentVideoIndex((prev) => prev + 1);
       }
     }
   };
@@ -177,44 +178,42 @@ const PropertyDetailPage: React.FC = () => {
           setCurrentImageIndex(property.images.length - 1);
         }
       } else {
-        setCurrentImageIndex(prev => prev - 1);
+        setCurrentImageIndex((prev) => prev - 1);
       }
     } else {
       if (currentVideoIndex === 0) {
         setMediaType('image');
         setCurrentImageIndex(property.images.length - 1);
       } else {
-        setCurrentVideoIndex(prev => prev - 1);
+        setCurrentVideoIndex((prev) => prev - 1);
       }
     }
   };
 
   // Modal states
-  const { isOpen: isContactOpen, onOpen: onContactOpen, onClose: onContactClose } = useDisclosure()
-  const { isOpen: isConfirmOpen, onOpen: onConfirmOpen, onClose: onConfirmClose } = useDisclosure()
-  const { isOpen: isSuccessOpen, onOpen: onSuccessOpen, onClose: onSuccessClose } = useDisclosure()
-  const { isOpen: isErrorOpen, onOpen: onErrorOpen, onClose: onErrorClose } = useDisclosure()
+  const { isOpen: isContactOpen, onOpen: onContactOpen, onClose: onContactClose } = useDisclosure();
+  const { isOpen: isConfirmOpen, onOpen: onConfirmOpen, onClose: onConfirmClose } = useDisclosure();
+  const { isOpen: isSuccessOpen, onOpen: onSuccessOpen, onClose: onSuccessClose } = useDisclosure();
+  const { isOpen: isErrorOpen, onOpen: onErrorOpen, onClose: onErrorClose } = useDisclosure();
 
   // Share hook
-  const { handleShare } = usePropertyShare()
+  const { handleShare } = usePropertyShare();
 
   // Loading states
-  const [errorMessage, setErrorMessage] = useState('')
-  const [validationError, setValidationError] = useState('')
+  const [errorMessage, setErrorMessage] = useState('');
+  const [validationError, setValidationError] = useState('');
 
   // Hooks
-  const { user } = useAuthStore()
-  const { getPropertySettings } = usePropertySettings()
-  const { 
-    createBooking
-  } = useBookingFlow()
-  const { isCreatingBooking, isCheckingAvailability } = useBookingStore()
+  const { user } = useAuthStore();
+  const { getPropertySettings } = usePropertySettings();
+  const { createBooking } = useBookingFlow();
+  const { isCreatingBooking, isCheckingAvailability } = useBookingStore();
 
   // Property settings state
-  const [propertySettings, setPropertySettings] = useState<any>(null)
+  const [propertySettings, setPropertySettings] = useState<Partial<PropertySettings> | null>(null);
 
   // Like hook
-  const { isLoading: isLikeLoading, toggleLike, isLiked: isPropertyLiked } = usePropertyLike()
+  const { isLoading: isLikeLoading, toggleLike, isLiked: isPropertyLiked } = usePropertyLike();
 
   // Review hook
   const {
@@ -234,32 +233,18 @@ const PropertyDetailPage: React.FC = () => {
     // handleCreateReview, // Commented out to avoid unused variable warning
     // handleUpdateReview, // Commented out to avoid unused variable warning
     // handleDeleteReview // Commented out to avoid unused variable warning
-  } = useReview(property?.id)
-
-  // TODO: Review notifications and reminders
-  // This would check if the user has completed bookings that they can review
-  // and show appropriate notifications or reminders
-  useEffect(() => {
-    if (user && property) {
-      // Placeholder for review notification logic
-      // In a real implementation, this would:
-      // 1. Check if user has completed bookings for this property
-      // 2. Check if user has already reviewed those bookings
-      // 3. Show appropriate notifications or reminders
-      console.log('📝 Review notification placeholder - User:', user.id, 'Property:', property.id)
-    }
-  }, [user, property])
+  } = useReview(property?.id);
 
   // Load property settings and update meta tags on component mount
   useEffect(() => {
     if (property?.id) {
       console.log('🔄 Loading property settings for property:', property.id);
       getPropertySettings(property.id)
-        .then(settings => {
+        .then((settings) => {
           console.log('✅ Property settings loaded:', settings);
           setPropertySettings(settings);
         })
-        .catch(error => {
+        .catch((error) => {
           console.warn('⚠️ Failed to load property settings:', error);
         });
       // Update meta tags for better link sharing
@@ -275,7 +260,8 @@ const PropertyDetailPage: React.FC = () => {
         basePrice: property?.price || 0,
         cleaningFee: property?.cleaning_fee || 0,
         serviceFee: property?.service_fee || 0,
-        totalAmount: (property?.price || 0) + (property?.cleaning_fee || 0) + (property?.service_fee || 0)
+        totalAmount:
+          (property?.price || 0) + (property?.cleaning_fee || 0) + (property?.service_fee || 0),
       };
     }
 
@@ -287,16 +273,16 @@ const PropertyDetailPage: React.FC = () => {
         checkInTime,
         checkOutTime,
         guests
-      )
+      );
     } catch (error) {
-      console.warn('⚠️ Price calculation error:', error)
+      console.warn('⚠️ Price calculation error:', error);
       return {
         billingNights: 1,
         basePrice: property.price,
         cleaningFee: property.cleaning_fee || 0,
         serviceFee: property.service_fee || 0,
-        totalAmount: property.price + (property.cleaning_fee || 0) + (property.service_fee || 0)
-      }
+        totalAmount: property.price + (property.cleaning_fee || 0) + (property.service_fee || 0),
+      };
     }
   }, [checkIn, checkOut, checkInTime, checkOutTime, guests, property]);
 
@@ -305,78 +291,80 @@ const PropertyDetailPage: React.FC = () => {
   const handleReserveClick = async () => {
     // Validate authentication
     if (!user) {
-      toast.error(t('auth.messages.signInToBook'))
-      return
+      toast.error(t('auth.messages.signInToBook'));
+      return;
     }
 
     // Validate required fields
     if (!checkIn || !checkOut) {
-      setValidationError(t('booking.validation.selectDates'))
-      return
+      setValidationError(t('booking.validation.selectDates'));
+      return;
     }
-    
+
     if (new Date(checkIn) >= new Date(checkOut)) {
-      setValidationError(t('booking.validation.checkoutAfterCheckin'))
-      return
+      setValidationError(t('booking.validation.checkoutAfterCheckin'));
+      return;
     }
 
     // Check property settings for booking rules with defaults
     if (propertySettings) {
-      const startDate = new Date(checkIn)
+      const startDate = new Date(checkIn);
       // const endDate = new Date(checkOut) // Commented out to avoid unused variable warning
-      const today = new Date()
-      
+      const today = new Date();
+
       // Use default values if settings are null (as per BookingSystemImplementationPlan.md)
-      const minAdvanceBooking = propertySettings.min_advance_booking || 1
-      const minStayNights = propertySettings.min_stay_nights || 1
-      const maxStayNights = propertySettings.max_stay_nights || 30
-      
+      const minAdvanceBooking = propertySettings.min_advance_booking || 1;
+      const minStayNights = propertySettings.min_stay_nights || 1;
+      const maxStayNights = propertySettings.max_stay_nights || 30;
+
       // Check minimum advance booking
-      const daysDifference = Math.ceil((startDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
+      const daysDifference = Math.ceil(
+        (startDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)
+      );
       if (daysDifference < minAdvanceBooking) {
-        setValidationError(t('booking.validation.minAdvanceBooking', { days: minAdvanceBooking }))
-        return
+        setValidationError(t('booking.validation.minAdvanceBooking', { days: minAdvanceBooking }));
+        return;
       }
 
       // Check minimum stay length
       if (billingNights < minStayNights) {
-        setValidationError(t('validation.minimumStay', { nights: minStayNights }))
-        return
+        setValidationError(t('validation.minimumStay', { nights: minStayNights }));
+        return;
       }
-      
+
       // Check maximum stay length
       if (billingNights > maxStayNights) {
-        setValidationError(t('validation.maximumStay', { nights: maxStayNights }))
-        return
+        setValidationError(t('validation.maximumStay', { nights: maxStayNights }));
+        return;
       }
     }
-    
+
     // Since we have property data loaded and calendar shows availability,
     // we can skip the RPC call and do basic validation
-    console.log('✅ Using loaded property data, skipping RPC availability check')
-    
+    console.log('✅ Using loaded property data, skipping RPC availability check');
+
     // Clear validation error and open confirmation dialog
-    setValidationError('')
-    onConfirmOpen()
-  }
+    setValidationError('');
+    onConfirmOpen();
+  };
 
   const handleConfirmBooking = async () => {
     if (!user) {
-      toast.error(t('auth.messages.signInToBook'))
-      return
+      toast.error(t('auth.messages.signInToBook'));
+      return;
     }
 
     if (!property) {
-      toast.error(t('booking.messages.propertyDataMissing'))
-      onConfirmClose()
-      return
+      toast.error(t('booking.messages.propertyDataMissing'));
+      onConfirmClose();
+      return;
     }
 
-    onConfirmClose()
-    
+    onConfirmClose();
+
     try {
-      console.log('🔄 Creating booking...')
-      
+      console.log('🔄 Creating booking...');
+
       // Create booking form data and price breakdown for the API
       const bookingForm = {
         property_id: property.id,
@@ -385,9 +373,9 @@ const PropertyDetailPage: React.FC = () => {
         check_in_time: '15:00', // Default check-in time
         check_out_time: '11:00', // Default check-out time
         guest_count: guests,
-        special_requests: specialRequests || undefined
-      }
-      
+        special_requests: specialRequests || undefined,
+      };
+
       const priceBreakdownData = {
         basePrice,
         cleaningFee,
@@ -397,38 +385,34 @@ const PropertyDetailPage: React.FC = () => {
         billingNights,
         totalHours: billingNights * 24,
         minimumChargeApplied: false,
-        currency: property.currency || 'USD'
-      }
-      
-      console.log('📤 Booking form data:', bookingForm)
-      console.log('📤 Price breakdown:', priceBreakdownData)
-      
-      const result = await createBooking(bookingForm)
-      
+        currency: property.currency || 'USD',
+      };
+
+      console.log('📤 Booking form data:', bookingForm);
+      console.log('📤 Price breakdown:', priceBreakdownData);
+
+      const result = await createBooking(bookingForm);
+
       if (result) {
-        console.log('✅ Booking created successfully:', result)
-        
-        // TODO: Review trigger - This would be called when a booking is completed
-        // For now, we'll add a placeholder for the review trigger system
-        // Reviews should be created after the stay is completed, not immediately after booking
-        console.log('📝 Review trigger placeholder - Booking result:', result)
-        
-        onSuccessOpen()
+        console.log('✅ Booking created successfully:', result);
+
+        onSuccessOpen();
       } else {
-        throw new Error(t('messages.bookingCreationFailed'))
+        throw new Error(t('messages.bookingCreationFailed'));
       }
     } catch (error) {
-      console.error('❌ Booking creation failed:', error)
-      const errorMsg = error instanceof Error ? error.message : t('common.messages.unexpectedError')
-      setErrorMessage(errorMsg)
-      onErrorOpen()
+      console.error('❌ Booking creation failed:', error);
+      const errorMsg =
+        error instanceof Error ? error.message : t('common.messages.unexpectedError');
+      setErrorMessage(errorMsg);
+      onErrorOpen();
     }
-  }
+  };
 
   const handleContactMessage = (message: string) => {
-    console.log('Message sent:', message)
+    console.log('Message sent:', message);
     // Handle message sending
-  }
+  };
 
   // If property is not available, show loading state briefly before redirect
   if (!property) {
@@ -437,7 +421,7 @@ const PropertyDetailPage: React.FC = () => {
         <div className="text-center">
           <PropertyCardSkeleton />
           <p className="mt-4 text-gray-600">{t('property.messages.loadingDetails')}</p>
-          <button 
+          <button
             onClick={handleBack}
             className="mx-auto mt-4 flex items-center gap-2 rounded-lg bg-gray-200 px-4 py-2 transition-colors hover:bg-gray-300"
           >
@@ -453,7 +437,9 @@ const PropertyDetailPage: React.FC = () => {
     return (
       <div className="flex h-screen flex-col items-center justify-center bg-gray-50 p-4">
         <AlertCircle className="mb-4 size-16 text-danger-500" />
-        <h2 className="mb-2 text-2xl font-bold text-gray-900">{t('property.messages.couldNotLoad')}</h2>
+        <h2 className="mb-2 text-2xl font-bold text-gray-900">
+          {t('property.messages.couldNotLoad')}
+        </h2>
         <p className="mb-6 text-center text-gray-600">{errorState}</p>
         <Button onClick={() => navigate('/')} startContent={<ArrowLeft />}>
           {t('common.actions.backToHome')}
@@ -467,22 +453,26 @@ const PropertyDetailPage: React.FC = () => {
       {/* Header */}
       <div className="z-50 shrink-0 border-b border-gray-200 bg-white px-4 py-3 shadow-sm">
         <div className="mx-auto flex items-center  justify-between">
-          <button 
+          <button
             onClick={handleBack}
             className="rounded-full p-2 transition-colors hover:bg-gray-100"
           >
             <ArrowLeft className="size-6 text-gray-700" />
           </button>
           <div className="flex items-center gap-3">
-            <button 
+            <button
               onClick={() => property && toggleLike(property.id)}
               className="flex items-center gap-1 rounded-full p-2 transition-colors hover:bg-gray-100"
               disabled={isLikeLoading}
             >
-              <Heart className={`size-6 ${property && isPropertyLiked(property.id) ? 'fill-red-500 text-red-500' : 'text-gray-700'}`} />
-              <span className="text-xs font-semibold text-gray-700">{property?.like_count ?? 0}</span>
+              <Heart
+                className={`size-6 ${property && isPropertyLiked(property.id) ? 'fill-red-500 text-red-500' : 'text-gray-700'}`}
+              />
+              <span className="text-xs font-semibold text-gray-700">
+                {property?.like_count ?? 0}
+              </span>
             </button>
-            <button 
+            <button
               onClick={() => property && handleShare(property)}
               className="rounded-full p-2 transition-colors hover:bg-gray-100"
             >
@@ -500,11 +490,13 @@ const PropertyDetailPage: React.FC = () => {
             <div className="flex min-h-[400px] items-center justify-center">
               <div className="text-center">
                 <div className="mx-auto mb-4 size-12 animate-spin rounded-full border-b-2 border-primary-500"></div>
-                <p className="text-gray-600">{t('property.messages.loading', 'Loading property details...')}</p>
+                <p className="text-gray-600">
+                  {t('property.messages.loading', 'Loading property details...')}
+                </p>
               </div>
             </div>
           ) : (
-            <div className="grid h-full grid-cols-1 gap-8 lg:grid-cols-3 my-2">
+            <div className="my-2 grid h-full grid-cols-1 gap-8 lg:grid-cols-3">
               {/* Main Content */}
               <div className="lg:col-span-2">
                 <PropertyMediaGallery
@@ -520,7 +512,7 @@ const PropertyDetailPage: React.FC = () => {
                 />
 
                 {/* Property Header and Amenities Cards - Side by side on tablet+ */}
-                <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+                <div className="mt-8 grid grid-cols-1 gap-4 sm:gap-6 md:grid-cols-2">
                   <PropertyHeader
                     property={property}
                     translatedTitle={translatedTitle}
@@ -534,18 +526,15 @@ const PropertyDetailPage: React.FC = () => {
                 </div>
 
                 {/* Host Info and Review Summary Cards - Side by side on tablet+ */}
-                <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <PropertyHostInfo
-                    property={property}
-                    onContactOpen={onContactOpen}
-                  />
-                  
+                <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
+                  <PropertyHostInfo property={property} onContactOpen={onContactOpen} />
+
                   <PropertyReviewSummary
                     property={property}
                     reviewStats={reviewStats}
                     onWriteReview={() => {
                       // Open public review modal
-                      openCreateModal('property')
+                      openCreateModal('property');
                     }}
                   />
                 </div>
@@ -557,7 +546,7 @@ const PropertyDetailPage: React.FC = () => {
                       {t('review.reviews.title')}
                     </h2>
                   </div>
-                  
+
                   <ReviewList
                     reviews={reviews}
                     loading={reviewsLoading}
@@ -574,8 +563,6 @@ const PropertyDetailPage: React.FC = () => {
                     onDeleteReview={openDeleteModal}
                     showActions={Boolean(user && property?.host?.id === user.id)}
                   />
-                  
-
                 </div>
 
                 {/* Location */}
@@ -592,12 +579,11 @@ const PropertyDetailPage: React.FC = () => {
                       showRadius={false}
                       onContactHost={() => onContactOpen()}
                       onDirectionsRequest={(coordinates: MapCoordinates) => {
-
                         const url = `https://www.google.com/maps/dir/?api=1&destination=${coordinates.lat},${coordinates.lng}`;
                         window.open(url, '_blank');
                       }}
                     />
-                    
+
                     {/* Location Info card temporarily disabled */}
                     {/*
                     <div className="p-6 border-t border-gray-200">
@@ -730,7 +716,7 @@ const PropertyDetailPage: React.FC = () => {
         propertyId={property?.id}
       />
     </div>
-  )
-}
+  );
+};
 
-export default PropertyDetailPage 
+export default PropertyDetailPage;

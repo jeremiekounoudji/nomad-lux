@@ -1,4 +1,6 @@
 {
+  "locationStep": { "title": "Localisation", "getCurrent": "Utiliser ma position actuelle" },
+  "amenitiesStep": { "title": "Équipements", "selected": "{{count}} sélectionné(s)", "description": "Sélectionnez tous les équipements disponibles dans votre logement", "loading": "Chargement des équipements..." },
   "types": {
     "apartment": "Appartement",
     "house": "Maison",

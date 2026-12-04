@@ -1,106 +1,103 @@
-import React, { useState, useEffect } from 'react'
-import { Card, CardBody, Input, Button, Link } from '@heroui/react'
-import { Eye, EyeOff, Mail, Lock, ArrowLeft } from 'lucide-react'
-import { useAuth } from '../hooks/useAuth'
-import { useAuthStore } from '../lib/stores/authStore'
-import { useTranslation } from '../lib/stores/translationStore'
-import { LoginPageProps } from '../interfaces'
-import { useNavigate } from 'react-router-dom'
-import { ROUTES } from '../router/types'
-import toast from 'react-hot-toast'
+import React, { useState, useEffect } from 'react';
+import { Card, CardBody, Input, Button, Link } from '@heroui/react';
+import { Eye, EyeOff, Mail, Lock, ArrowLeft } from 'lucide-react';
+import { useAuth } from '../hooks/useAuth';
+import { useAuthStore } from '../lib/stores/authStore';
+import { useTranslation } from '../lib/stores/translationStore';
+import { LoginPageProps } from '../interfaces';
+import { useNavigate } from 'react-router-dom';
+import { ROUTES } from '../router/types';
+import toast from 'react-hot-toast';
+
+const BRAND_INITIALS = 'NL';
 
 const LoginPage: React.FC<LoginPageProps> = ({ onPageChange }) => {
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [isVisible, setIsVisible] = useState(false)
-  const [error, setError] = useState('')
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [isVisible, setIsVisible] = useState(false);
+  const [error, setError] = useState('');
 
-  const { signIn, isLoading } = useAuth()
-  const { isAuthenticated } = useAuthStore()
-  const { t } = useTranslation(['auth', 'common'])
-  const navigate = useNavigate()
+  const { signIn, isLoading } = useAuth();
+  const { isAuthenticated } = useAuthStore();
+  const { t } = useTranslation(['auth', 'common']);
+  const navigate = useNavigate();
 
   // Auto-redirect if already authenticated
   useEffect(() => {
     if (isAuthenticated && !isLoading) {
-      console.log('✅ Already authenticated - redirecting to home')
-      toast.success(t('auth.messages.loginSuccess'))
+      console.log('✅ Already authenticated - redirecting to home');
+      toast.success(t('auth.messages.loginSuccess'));
       // Don't call onLogin - let the routing system handle the redirect
       // This prevents the page blink/white screen
     }
-  }, [isAuthenticated, isLoading, t])
+  }, [isAuthenticated, isLoading, t]);
 
-  const toggleVisibility = () => setIsVisible(!isVisible)
+  const toggleVisibility = () => setIsVisible(!isVisible);
 
   const handleLogin = async () => {
-    setError('')
-    
+    setError('');
+
     if (!email || !password) {
-      setError(t('auth.messages.fillAllFields'))
-      return
+      setError(t('auth.messages.fillAllFields'));
+      return;
     }
 
-    console.log('🔑 User attempting to sign in:', email)
+    console.log('🔑 User attempting to sign in:', email);
 
     try {
-      const result = await signIn(email, password)
-      
+      const result = await signIn(email, password);
+
       if (result.error) {
-        console.error('❌ User sign in failed:', result.error)
-        setError(result.error)
-        toast.error(result.error)
-        return
+        console.error('❌ User sign in failed:', result.error);
+        setError(result.error);
+        toast.error(result.error);
+        return;
       }
 
-      console.log('✅ User sign in initiated - waiting for auth state update')
+      console.log('✅ User sign in initiated - waiting for auth state update');
       // Show loading state - the redirect will happen automatically via useEffect when auth state updates
       // and loading is complete
-      
-    } catch (err: any) {
-      console.error('❌ Exception during user sign in:', err)
-      setError(err.message || t('auth.messages.unexpectedError'))
-      toast.error(err.message || t('auth.messages.unexpectedError'))
+    } catch (caught) {
+      const err = caught as Error;
+      console.error('❌ Exception during user sign in:', err);
+      setError(err.message || t('auth.messages.unexpectedError'));
+      toast.error(err.message || t('auth.messages.unexpectedError'));
     }
-  }
+  };
 
   const handleBackToHome = () => {
     if (onPageChange) {
-      onPageChange('home')
+      onPageChange('home');
     } else {
-      navigate(ROUTES.HOME)
+      navigate(ROUTES.HOME);
     }
-  }
+  };
 
   // Show error toast when there's an error
   useEffect(() => {
     if (error) {
-      toast.error(error)
+      toast.error(error);
     }
-  }, [error])
+  }, [error]);
 
   const handleForgotPassword = () => {
-    // TODO: Implement forgot password functionality
-    console.log('Forgot password clicked')
-    toast(t('auth.messages.forgotPasswordComingSoon'), { icon: 'ℹ️' })
-  }
-
-
+    navigate(ROUTES.FORGOT_PASSWORD);
+  };
 
   return (
-    <div 
+    <div
       className="relative flex min-h-screen items-center justify-center p-4"
       style={{
-        backgroundImage: 'url(https://images.unsplash.com/photo-1566073771259-6a8506099945?w=1920&h=1080&fit=crop)',
+        backgroundImage:
+          'url(https://images.unsplash.com/photo-1566073771259-6a8506099945?w=1920&h=1080&fit=crop)',
         backgroundSize: 'cover',
         backgroundPosition: 'center',
-        backgroundRepeat: 'no-repeat'
+        backgroundRepeat: 'no-repeat',
       }}
     >
       {/* Background Overlay */}
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm"></div>
-      
 
-      
       {/* Back Button */}
       <Button
         isIconOnly
@@ -117,13 +114,11 @@ const LoginPage: React.FC<LoginPageProps> = ({ onPageChange }) => {
           {/* Logo */}
           <div className="mb-8 text-center">
             <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-2xl bg-primary-500">
-              <span className="text-xl font-bold text-white">NL</span>
+              <span className="text-xl font-bold text-white">{BRAND_INITIALS}</span>
             </div>
             <h1 className="mb-2 text-2xl font-bold text-white">{t('auth.login.title')}</h1>
             <p className="text-sm text-white/80">{t('auth.login.subtitle')}</p>
           </div>
-
-
 
           {/* Form */}
           <div className="space-y-6">
@@ -135,11 +130,12 @@ const LoginPage: React.FC<LoginPageProps> = ({ onPageChange }) => {
               onValueChange={setEmail}
               startContent={<Mail className="size-4 text-white/60" />}
               classNames={{
-                base: "max-w-full",
-                mainWrapper: "h-full",
-                input: "text-white placeholder:text-white/60",
-                inputWrapper: "h-12 bg-white/10 backdrop-blur-md border border-white/20 data-[hover=true]:bg-white/20 group-data-[focus=true]:bg-white/20",
-                label: "text-white/80"
+                base: 'max-w-full',
+                mainWrapper: 'h-full',
+                input: 'text-white placeholder:text-white/60',
+                inputWrapper:
+                  'h-12 bg-white/10 backdrop-blur-md border border-white/20 data-[hover=true]:bg-white/20 group-data-[focus=true]:bg-white/20',
+                label: 'text-white/80',
               }}
               isRequired
             />
@@ -159,19 +155,20 @@ const LoginPage: React.FC<LoginPageProps> = ({ onPageChange }) => {
                   )}
                 </button>
               }
-              type={isVisible ? "text" : "password"}
+              type={isVisible ? 'text' : 'password'}
               classNames={{
-                base: "max-w-full",
-                mainWrapper: "h-full",
-                input: "text-white placeholder:text-white/60",
-                inputWrapper: "h-12 bg-white/10 backdrop-blur-md border border-white/20 data-[hover=true]:bg-white/20 group-data-[focus=true]:bg-white/20",
-                label: "text-white/80"
+                base: 'max-w-full',
+                mainWrapper: 'h-full',
+                input: 'text-white placeholder:text-white/60',
+                inputWrapper:
+                  'h-12 bg-white/10 backdrop-blur-md border border-white/20 data-[hover=true]:bg-white/20 group-data-[focus=true]:bg-white/20',
+                label: 'text-white/80',
               }}
               isRequired
             />
 
             <div className="flex items-center justify-between">
-              <Link 
+              <Link
                 className="cursor-pointer text-sm text-white/80 hover:text-white"
                 onPress={handleForgotPassword}
               >
@@ -193,13 +190,13 @@ const LoginPage: React.FC<LoginPageProps> = ({ onPageChange }) => {
             <div className="text-center">
               <span className="text-sm text-white/80">
                 {t('auth.login.noAccount')}{' '}
-                <Link 
+                <Link
                   className="cursor-pointer font-semibold text-white hover:text-white/80"
                   onPress={() => {
                     if (onPageChange) {
-                      onPageChange('register')
+                      onPageChange('register');
                     } else {
-                      navigate(ROUTES.REGISTER)
+                      navigate(ROUTES.REGISTER);
                     }
                   }}
                 >
@@ -211,7 +208,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onPageChange }) => {
         </CardBody>
       </Card>
     </div>
-  )
-}
+  );
+};
 
-export default LoginPage 
+export default LoginPage;

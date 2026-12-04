@@ -58,7 +58,8 @@ Until `FEDAPAY_SECRET_KEY` is set, `verify-fedapay-payment` returns 502 and **no
 - **Confirm email:** profile creation now happens in a database trigger (`on_auth_user_created`), so signup works with confirmation on or off. Recommended for production: turn confirmation ON.
 - Authentication, Providers, Email: set OTP expiry to 3600 seconds or less.
 - Authentication, Password security: enable **Leaked password protection** (needs the Pro plan) and raise the minimum password length.
-- Authentication, URL configuration: set Site URL and allowed redirect URLs to your production domain only.
+- Authentication, URL configuration: set Site URL and allowed redirect URLs to your production domain only. **Add `https://<your-domain>/reset-password`** (and `http://localhost:5173/reset-password` for dev) or password-reset emails will not redirect back to the app.
+- Authentication, Email templates: check the "Reset password" template is enabled and branded.
 - Authentication, Rate limits: keep defaults or tighten.
 
 ## 6. Create admin accounts by hand

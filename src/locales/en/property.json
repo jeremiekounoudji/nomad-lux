@@ -1,4 +1,6 @@
 {
+  "locationStep": { "title": "Location", "getCurrent": "Get Current Location" },
+  "amenitiesStep": { "title": "Amenities", "selected": "{{count}} selected", "description": "Select all amenities available at your property", "loading": "Loading amenities..." },
   "types": {
     "apartment": "Apartment",
     "house": "House",

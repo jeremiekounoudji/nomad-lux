@@ -8,10 +8,8 @@ module.exports = {
     '\\.(jpg|jpeg|png|gif|webp|svg)$': 'jest-transform-stub'
   },
   setupFilesAfterEnv: ['<rootDir>/src/setupTests.ts'],
-  testMatch: [
-    '<rootDir>/src/**/__tests__/**/*.{ts,tsx}',
-    '<rootDir>/src/**/*.{test,spec}.{ts,tsx}'
-  ],
+  // testRegex (not testMatch): globs built from <rootDir> break when the repo lives under a dot-directory or has Windows separators
+  testRegex: /[\/]src[\/].*(__tests__[\/].*|\.(test|spec))\.(ts|tsx)$/.source,
   collectCoverageFrom: [
     'src/**/*.{ts,tsx}',
     '!src/**/*.d.ts',

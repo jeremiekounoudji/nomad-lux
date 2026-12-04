@@ -264,8 +264,8 @@ Comprehensive documentation is available in the `/docs` directory:
 ## 🐛 Known Issues
 
 - ESLint reports ~750 existing errors (hard-coded JSX strings, `any` types). CI runs lint as non-blocking until this is cleared.
-- Unit-test coverage is minimal (tutorial store/hook only).
-- Remaining TODO stubs: forgot-password, liked-properties actions, search suggestions, map picker for property location, admin-to-user messaging.
+- Unit-test coverage is still small (tutorial, price calculation, password validation).
+- Not implemented: admin-to-user dispute messaging and post-stay review reminders.
 
 ## 📄 License
 

@@ -7,6 +7,8 @@ import { AuthGuard } from './guards/AuthGuard';
 import HomePage from '../pages/HomePage';
 import LoginPage from '../pages/LoginPage';
 import RegisterPage from '../pages/RegisterPage';
+import ForgotPasswordPage from '../pages/ForgotPasswordPage';
+import ResetPasswordPage from '../pages/ResetPasswordPage';
 import { AdminLoginPage } from '../pages/AdminLoginPage';
 import { AdminPage } from '../pages/AdminPage';
 import CreatePropertyPage from '../pages/CreatePropertyPage';
@@ -96,6 +98,14 @@ const routes = [
       {
         path: ROUTES.REGISTER,
         element: guardRoute(<RegisterPage />),
+      },
+      {
+        path: ROUTES.FORGOT_PASSWORD,
+        element: <ForgotPasswordPage />,
+      },
+      {
+        path: ROUTES.RESET_PASSWORD,
+        element: <ResetPasswordPage />,
       },
       {
         path: ROUTES.ADMIN_LOGIN,

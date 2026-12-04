@@ -40,12 +40,15 @@ Items marked "(applied live)" / "(deployed)" were applied to the live Supabase p
 ## 5. Code quality / build
 - [x] 5.1 Strip `console.*` in production builds (esbuild `drop`), remove config/key logging
 - [x] 5.2 `tsc` and `npm run build` pass (README claim was stale). Lint still has ~750 existing errors (jsx-no-literals, no-explicit-any); CI lint is non-blocking
-- [ ] 5.3 Implement forgot-password
-- [ ] 5.4 Finish remaining TODO stubs (liked-properties actions, search suggestions, map picker, admin messaging)
+- [x] 5.3 Forgot-password + reset-password pages (`/forgot-password`, `/reset-password`); **(MANUAL)** add `<your-domain>/reset-password` to Supabase Auth redirect URLs
+- [x] 5.4 TODO stubs done: liked-properties unlike/share/book, search save/unsave + suggestions, property location map picker, review actions menu, view-count tracking, typed property settings
+- [ ] 5.4b Deferred (needs product/back-end decisions): admin dispute messaging (no disputes table exists), post-stay review reminders (needs a scheduled job)
+- [ ] 5.6 Lint debt: ~690 errors remain in untouched files (≈455 hard-coded JSX strings mostly in admin pages, ≈235 `any`). Files touched in this work are clean
 - [x] 5.5 Delete stray `tatus` file
 
 ## 6. Tests, CI, deploy
-- [ ] 6.1 Unit tests for refund/price helpers and payment verification mapping
+- [x] 6.1 Jest discovery fixed (was finding 0 tests), 2 broken tutorial tests fixed, price + password validation tests added (50 tests passing)
+- [ ] 6.1b Tests for the Deno edge functions (payment verification mapping) need a Deno test setup
 - [x] 6.2 GitHub Actions: install, type-check, lint, test, build
 - [x] 6.3 `vercel.json` with SPA rewrite and security headers
 - [ ] 6.4 **(MANUAL)** Create staging Supabase project/branch; configure deploy env vars
