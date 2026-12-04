@@ -6,9 +6,9 @@ Legend: `[x]` done in repo, `[ ]` open, **(MANUAL)** needs a human step, see `do
 Items marked "(applied live)" / "(deployed)" were applied to the live Supabase project through MCP.
 
 ## 1. Security: client-side secrets
-- [x] 1.1 Remove FedaPay secret keys and admin test credentials from `src/lib/config.ts` (anything `VITE_*` ships to the browser)
+- [x] 1.1 Remove payment-provider secret keys and admin test credentials from `src/lib/config.ts` (anything `VITE_*` ships to the browser)
 - [x] 1.2 Add `.env.example` listing only public variables
-- [ ] 1.3 **(MANUAL)** Rotate FedaPay keys and any admin password that was ever in a `VITE_*` variable; set server secrets in Supabase
+- [ ] 1.3 **(MANUAL)** Revoke the exposed FedaPay keys and rotate any admin password that was ever in a `VITE_*` variable; set server secrets in Supabase
 - [x] 1.4 Remove published test admin credentials from README
 
 ## 2. Security: database access (RLS)
@@ -28,14 +28,16 @@ Items marked "(applied live)" / "(deployed)" were applied to the live Supabase p
 ## 3. Security: admin access
 - [x] 3.1 Remove public admin self-registration (page + route)
 - [x] 3.2 Fix `approvePayout` auth (`getUser(jwt)`), restrict CORS, role from DB not client metadata
-- [ ] 3.3 **(MANUAL)** Download and review `requestPayout`, `request-payout`, `create-fedapay-payment-intent` (source not readable via API)
+- [ ] 3.3 **(MANUAL)** Download and review `requestPayout`, `request-payout` (source not readable via API)
 
-## 4. Payments
-- [x] 4.1 (deployed) `verify-fedapay-payment` edge function (server-side check against FedaPay API)
-- [x] 4.2 (deployed) `fedapay-webhook` edge function (signature-verified, sets payment + booking status)
-- [x] 4.3 Client stops writing `completed`/`confirmed`; calls verify function instead
-- [ ] 4.4 **(MANUAL)** Set function secrets and register the webhook URL in the FedaPay dashboard (functions are already deployed)
-- [ ] 4.5 End-to-end test in FedaPay sandbox (needs your sandbox keys)
+## 4. Payments (switched from FedaPay to Tindorah Gloswitch)
+- [x] 4.1 (deployed) `gloswitch-payments` edge function: methods, initiate, verify, refund (ported from the Gloswitch WordPress plugin; amounts come from the booking, never the browser)
+- [x] 4.2 (deployed) `gloswitch-webhook` edge function (HMAC-signed, timestamp window, payment re-fetched from the API)
+- [x] 4.3 Client: method picker + phone modal, polling, `/payment/return` page for cards, admin refunds via the server; FedaPay widget and dependency removed
+- [x] 4.3b (applied live) `payment_records` is server-write only; enum values `gloswitch_card` / `gloswitch_mobile_money`
+- [ ] 4.4 **(MANUAL)** Set `GLOSWITCH_*` / `APP_URL` secrets, register the webhook URL in Gloswitch, make the Gloswitch sandbox reachable from the internet (it was behind your VPN)
+- [ ] 4.5 End-to-end test (mobile money, card, failure + retry, refund) and confirm the payment-methods and refund-event shapes with a real response
+- [ ] 4.6 **(MANUAL)** Delete the old FedaPay edge functions in the Supabase dashboard
 
 ## 5. Code quality / build
 - [x] 5.1 Strip `console.*` in production builds (esbuild `drop`), remove config/key logging
@@ -60,5 +62,5 @@ Items marked "(applied live)" / "(deployed)" were applied to the live Supabase p
 - [ ] 7.4 **(MANUAL)** Remove duplicate `request-payout` function; enable backups/PITR
 
 ## 8. Documentation
-- [x] 8.1 Correct README (FedaPay, Leaflet, no PWA/messaging/Stripe claims)
+- [x] 8.1 Correct README (Gloswitch, Leaflet, no PWA/messaging/Stripe claims)
 - [x] 8.2 Manual steps guide (`docs/ProductionReadinessManualSteps.md`)

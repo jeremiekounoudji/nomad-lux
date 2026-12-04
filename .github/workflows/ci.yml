@@ -28,4 +28,3 @@ jobs:
           VITE_SUPABASE_URL: https://example.supabase.co
           VITE_SUPABASE_ANON_KEY: ci-placeholder
           VITE_PROJECT_ID: ci-placeholder
-          VITE_FEDAPAY_SANDBOX_PUBLIC_KEY: ci-placeholder

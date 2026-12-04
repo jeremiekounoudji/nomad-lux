@@ -1,11 +1,29 @@
-import React, { useState, useRef, useCallback, useEffect } from 'react';
-import { Button } from '@heroui/react';
-import { FedaCheckoutButton } from 'fedapay-reactjs';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Button,
+  Input,
+  Modal,
+  ModalBody,
+  ModalContent,
+  ModalFooter,
+  ModalHeader,
+  Radio,
+  RadioGroup,
+  Select,
+  SelectItem,
+  Spinner,
+  useDisclosure,
+} from '@heroui/react';
 import toast from 'react-hot-toast';
-import { config } from '../../lib/config';
-import { useFedaPayPayment } from '../../hooks/useFedaPayPayment';
 import { useBookingManagement } from '../../hooks/useBookingManagement';
 import { useTranslation } from '../../lib/stores/translationStore';
+import {
+  fetchPaymentMethods,
+  startPayment,
+  waitForPayment,
+  GloswitchMethod,
+  PaymentOutcome,
+} from '../../lib/gloswitch';
 
 interface PaymentBooking {
   id: string;
@@ -14,13 +32,7 @@ interface PaymentBooking {
 }
 
 interface PaymentButtonProps {
-  booking: {
-    id: string;
-    total_amount: number;
-    properties?: {
-      title?: string;
-    };
-  };
+  booking: PaymentBooking;
   onPaymentSuccess?: (booking: PaymentBooking) => void;
   onPaymentError?: (error: string) => void;
   className?: string;
@@ -30,6 +42,8 @@ interface PaymentButtonProps {
   variant?: 'solid' | 'flat' | 'bordered' | 'light' | 'faded' | 'shadow' | 'ghost';
   color?: 'default' | 'primary' | 'secondary' | 'success' | 'warning' | 'danger';
 }
+
+type Step = 'form' | 'waiting' | 'done';
 
 export const PaymentButton: React.FC<PaymentButtonProps> = ({
   booking,
@@ -43,297 +57,270 @@ export const PaymentButton: React.FC<PaymentButtonProps> = ({
   color = 'primary',
 }) => {
   const { t } = useTranslation(['booking', 'common']);
-  const [isCreatingRecord, setIsCreatingRecord] = useState(false);
-  const [paymentRecordCreated, setPaymentRecordCreated] = useState(false);
-  const [shouldTriggerPayment, setShouldTriggerPayment] = useState(false);
-  const fedaButtonRef = useRef<FedaCheckoutButton>(null);
-
-  const {
-    paymentData: activePayment,
-    createPaymentRecord,
-    handlePaymentComplete,
-    error,
-    resetPayment,
-  } = useFedaPayPayment();
+  const { isOpen, onOpen, onClose } = useDisclosure();
   const { loadGuestBookings } = useBookingManagement();
 
-  console.log('🔧 [PaymentButton] Rendered', {
-    bookingId: booking.id,
-    amount: booking.total_amount,
-    isCreatingRecord,
-    paymentRecordCreated,
-  });
+  const [methods, setMethods] = useState<GloswitchMethod[]>([]);
+  const [loadingMethods, setLoadingMethods] = useState(false);
+  const [methodCode, setMethodCode] = useState('');
+  const [phoneCountry, setPhoneCountry] = useState('');
+  const [phone, setPhone] = useState('');
+  const [step, setStep] = useState<Step>('form');
+  const [submitting, setSubmitting] = useState(false);
+  const [message, setMessage] = useState('');
+  const [outcome, setOutcome] = useState<PaymentOutcome | null>(null);
+  const poll = useRef({ cancelled: false });
 
-  // Handle the initial button click - create payment record first
-  const handlePayNowClick = useCallback(async () => {
-    if (isCreatingRecord || paymentRecordCreated || disabled) {
-      return;
-    }
+  const selected = methods.find((m) => m.code === methodCode);
+  const isCard = selected?.type === 'card';
 
-    console.log('💰 [PaymentButton] Pay Now clicked', {
-      bookingId: booking.id,
-      amount: booking.total_amount,
-    });
-
-    setIsCreatingRecord(true);
-    resetPayment();
-
-    try {
-      const paymentData = await createPaymentRecord({
-        booking_id: booking.id,
-        amount: booking.total_amount,
-        currency: 'XOF', // Default currency - could be made dynamic
-        description: t('booking.payment.description', {
-          title: booking.properties?.title ?? t('booking.labels.property'),
-        }),
-      });
-
-      if (paymentData) {
-        console.log('✅ [PaymentButton] Payment record created, triggering FedaPay modal', {
-          paymentIntentId: paymentData.payment_intent_id,
-        });
-
-        setPaymentRecordCreated(true);
-        setShouldTriggerPayment(true);
-      } else {
-        console.error('❌ [PaymentButton] Failed to create payment record');
-        toast.error(t('booking.payment.createRecordFailed'));
-        onPaymentError?.(t('booking.payment.createRecordFailed'));
-      }
-    } catch (err) {
-      console.error('❌ [PaymentButton] Error creating payment record:', err);
-      const errorMessage = err instanceof Error ? err.message : t('booking.payment.initFailed');
-      toast.error(errorMessage);
-      onPaymentError?.(errorMessage);
-    } finally {
-      setIsCreatingRecord(false);
-    }
-  }, [
-    booking,
-    createPaymentRecord,
-    isCreatingRecord,
-    paymentRecordCreated,
-    disabled,
-    onPaymentError,
-    resetPayment,
-  ]);
-
-  // Handle FedaPay completion
-  const handleFedaPayComplete = useCallback(
-    async (response: Parameters<typeof handlePaymentComplete>[0]) => {
-      console.log('🎯 [PaymentButton] FedaPay completed', response);
-
-      try {
-        // Success is decided by the server-side verification, not by the browser's widget response
-        const verified = await handlePaymentComplete(response);
-
-        if (verified === 'completed') {
-          console.log('✅ [PaymentButton] Payment successful');
-          toast.success(t('booking.messages.paymentSuccess'));
-          // Refresh bookings to get updated booking status
-          console.log('🔄 [PaymentButton] Refetching bookings after successful payment');
-          try {
-            await loadGuestBookings();
-            console.log('✅ [PaymentButton] Bookings refetched successfully');
-          } catch (refetchError) {
-            console.error('❌ [PaymentButton] Failed to refetch bookings:', refetchError);
-          }
-          // Close FedaPay modal if it is still open
-          try {
-            const closable = fedaButtonRef.current as unknown as { close?: () => void } | null;
-            if (closable && typeof closable.close === 'function') {
-              closable.close();
-              console.log('✅ [PaymentButton] FedaPay modal closed via ref');
-            } else {
-              const closeSelectorCandidates = [
-                '.fedapay-modal .close',
-                '.fp-close',
-                '.fedapay-modal__close',
-              ];
-              for (const selector of closeSelectorCandidates) {
-                const closeBtn = document.querySelector(selector) as HTMLElement | null;
-                if (closeBtn) {
-                  closeBtn.click();
-                  console.log(`✅ [PaymentButton] FedaPay modal closed via selector: ${selector}`);
-                  break;
-                }
-              }
-            }
-          } catch (closeErr) {
-            console.warn(
-              '⚠️ [PaymentButton] Unable to programmatically close FedaPay modal:',
-              closeErr
-            );
-          }
-          onPaymentSuccess?.(booking);
-        } else {
-          // Handle failed/cancelled payments
-          console.log('❌ [PaymentButton] Payment failed or cancelled', {
-            status: response.transaction?.status,
-            reason: response.reason,
-            errorCode: response.transaction?.last_error_code,
-          });
-
-          let errorMessage = t('booking.payment.notCompleted');
-
-          if (response.reason === 'DIALOG DISMISSED') {
-            errorMessage = t('booking.payment.cancelledByUser');
-          } else if (response.transaction?.status === 'canceled') {
-            errorMessage = t('booking.payment.cancelledWithReason', {
-              reason: response.transaction?.last_error_code || t('booking.payment.unknownReason'),
-            });
-          } else if (response.transaction?.status === 'declined') {
-            errorMessage = t('booking.payment.declinedWithReason', {
-              reason:
-                response.transaction?.last_error_code || t('booking.payment.transactionDeclined'),
-            });
-          } else if (response.transaction?.last_error_code) {
-            errorMessage = t('booking.payment.failedWithCode', {
-              code: response.transaction.last_error_code,
-            });
-          }
-
-          // Show toast notification for payment failure
-          toast.error(errorMessage);
-
-          // Refetch user bookings to update the UI with the new payment-failed status
-          console.log('🔄 [PaymentButton] Refetching bookings after payment failure');
-          try {
-            await loadGuestBookings();
-            console.log('✅ [PaymentButton] Bookings refetched successfully');
-          } catch (refetchError) {
-            console.error('❌ [PaymentButton] Failed to refetch bookings:', refetchError);
-          }
-
-          onPaymentError?.(errorMessage);
-        }
-      } catch (err) {
-        console.error('❌ [PaymentButton] Error handling payment completion:', err);
-        const errorMessage =
-          err instanceof Error ? err.message : t('booking.payment.completionFailed');
-        toast.error(errorMessage);
-        onPaymentError?.(errorMessage);
-      } finally {
-        // Reset state for potential retry
-        setPaymentRecordCreated(false);
-        setShouldTriggerPayment(false);
-      }
-    },
-    [booking, handlePaymentComplete, onPaymentSuccess, onPaymentError, loadGuestBookings]
+  // Countries that have at least one mobile money method, for the phone number prefix
+  const phoneCountries = Array.from(
+    new Map(
+      methods
+        .filter((m) => m.type === 'momo' && m.country)
+        .map((m) => [m.country, m.country_name || m.country.toUpperCase()])
+    )
   );
 
-  // Effect to trigger FedaPay button click after payment record is created
-  useEffect(() => {
-    if (shouldTriggerPayment) {
-      console.log('🎯 [PaymentButton] Triggering FedaPay button click');
+  const reset = useCallback(() => {
+    poll.current = { cancelled: false };
+    setStep('form');
+    setMessage('');
+    setOutcome(null);
+    setSubmitting(false);
+  }, []);
 
-      // Option 3: DOM Query + Force Click
-      const attemptClick = () => {
-        // Try multiple selectors to find the actual FedaPay button
-        const selectors = [
-          '.fedapay-button-hidden button',
-          '.fedapay-button-hidden',
-          '[data-fedapay-button]',
-          'button[class*="fedapay"]',
-          'button[onclick*="fedapay"]',
-        ];
-
-        for (const selector of selectors) {
-          const fedaButton = document.querySelector(selector) as HTMLButtonElement;
-          if (fedaButton) {
-            console.log(`✅ [PaymentButton] Found FedaPay button with selector: ${selector}`);
-            try {
-              fedaButton.click();
-              console.log('✅ [PaymentButton] Successfully triggered FedaPay button');
-              return true;
-            } catch (e) {
-              console.log(`❌ [PaymentButton] Click failed for selector ${selector}:`, e);
-            }
-          }
-        }
-
-        console.log('⚠️ [PaymentButton] No FedaPay button found, retrying...');
-        return false;
-      };
-
-      // Try immediately
-      if (!attemptClick()) {
-        // If not found immediately, try again after a short delay
-        setTimeout(() => {
-          if (!attemptClick()) {
-            console.error(
-              '❌ [PaymentButton] Failed to find and trigger FedaPay button after retry'
-            );
-            toast.error(t('booking.payment.openModalFailed'));
-            onPaymentError?.(t('booking.payment.openModalFailed'));
-          }
-        }, 200);
+  const handleOpen = async () => {
+    if (disabled) return;
+    reset();
+    onOpen();
+    setLoadingMethods(true);
+    try {
+      const list = await fetchPaymentMethods();
+      setMethods(list);
+      if (list.length) {
+        setMethodCode(list[0].code);
+        setPhoneCountry(list.find((m) => m.type === 'momo')?.country ?? '');
       }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : t('booking.payment.gloswitch.loadFailed');
+      setMessage(msg);
+    } finally {
+      setLoadingMethods(false);
     }
-  }, [shouldTriggerPayment, onPaymentError]);
+  };
 
-  // Reset state when there's an error
-  useEffect(() => {
-    if (error) {
-      console.error('❌ [PaymentButton] Payment hook error:', error);
-      toast.error(error);
-      setIsCreatingRecord(false);
-      setPaymentRecordCreated(false);
-      setShouldTriggerPayment(false);
-      onPaymentError?.(error);
+  const handleClose = () => {
+    poll.current.cancelled = true;
+    onClose();
+  };
+
+  useEffect(
+    () => () => {
+      poll.current.cancelled = true;
+    },
+    []
+  );
+
+  const finish = async (result: PaymentOutcome) => {
+    setOutcome(result);
+    setStep('done');
+    if (result === 'completed') {
+      toast.success(t('booking.messages.paymentSuccess'));
+      try {
+        await loadGuestBookings();
+      } catch (e) {
+        console.error('Failed to refresh bookings', e);
+      }
+      onPaymentSuccess?.(booking);
+    } else if (result === 'failed') {
+      onPaymentError?.(t('booking.payment.notCompleted'));
     }
-  }, [error, onPaymentError]);
+  };
+
+  const handlePay = async () => {
+    if (!selected) return;
+    setSubmitting(true);
+    setMessage('');
+    try {
+      const started = await startPayment({
+        bookingId: booking.id,
+        method: selected.code,
+        phone: isCard ? undefined : phone,
+        phoneCountry: isCard ? undefined : phoneCountry || selected.country,
+      });
+      if (started.already_paid || started.status === 'completed') {
+        await finish('completed');
+        return;
+      }
+      if (started.is_card && started.payment_url) {
+        // Card payments happen on the Gloswitch page, which sends the buyer back to /payment/return
+        window.location.assign(started.payment_url);
+        return;
+      }
+      setStep('waiting');
+      poll.current = { cancelled: false };
+      const result = await waitForPayment(booking.id, { signal: poll.current });
+      if (poll.current.cancelled) return;
+      await finish(result);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : t('booking.payment.initFailed');
+      setMessage(msg);
+      setStep('form');
+      onPaymentError?.(msg);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const canPay = !!selected && (isCard || phone.replace(/\D/g, '').length >= 6) && !submitting;
 
   return (
     <div className="relative">
-      {/* Main Pay Now Button */}
       <Button
         color={color}
         variant={variant}
         size={size}
         fullWidth
         className={`bg-primary-600 font-medium text-white shadow-sm hover:bg-primary-700 ${className}`}
-        onPress={handlePayNowClick}
-        isLoading={isCreatingRecord}
-        disabled={disabled || isCreatingRecord}
+        onPress={handleOpen}
+        isDisabled={disabled}
       >
-        {isCreatingRecord
-          ? t('booking.payment.processing')
-          : (children ?? t('booking.actions.payNow'))}
+        {children ?? t('booking.actions.payNow')}
       </Button>
 
-      {/* Hidden FedaCheckoutButton that gets triggered programmatically */}
-      {paymentRecordCreated && (
-        <div
-          style={{ position: 'absolute', left: '-9999px', top: '-9999px' }}
-          data-fedapay-container="true"
-        >
-          <FedaCheckoutButton
-            ref={fedaButtonRef}
-            options={{
-              public_key: config.fedapay.current.publicKey,
-              transaction: {
-                amount: booking.total_amount,
-                custom_metadata: {
-                  payment_intent_id: activePayment?.payment_intent_id,
-                  booking_id: booking.id,
-                },
-                description: t('booking.payment.description', {
-                  title: booking.properties?.title ?? t('booking.labels.property'),
-                }),
-              },
-              currency: {
-                iso: 'XOF',
-              },
-              button: {
-                class: 'fedapay-button-hidden',
-                text: t('booking.payment.payWithFedaPay'),
-              },
-              onComplete: handleFedaPayComplete,
-            }}
-          />
-        </div>
-      )}
+      <Modal
+        isOpen={isOpen}
+        onClose={handleClose}
+        isDismissable={step !== 'waiting'}
+        placement="center"
+        scrollBehavior="inside"
+      >
+        <ModalContent>
+          <ModalHeader>{t('booking.payment.gloswitch.title')}</ModalHeader>
+          <ModalBody>
+            {step === 'form' && (
+              <div className="space-y-4">
+                {loadingMethods && (
+                  <div className="flex justify-center py-6">
+                    <Spinner />
+                  </div>
+                )}
+                {!loadingMethods && methods.length === 0 && (
+                  <p className="text-sm text-danger">
+                    {message || t('booking.payment.gloswitch.noMethods')}
+                  </p>
+                )}
+                {methods.length > 0 && (
+                  <>
+                    <RadioGroup
+                      label={t('booking.payment.gloswitch.chooseMethod')}
+                      value={methodCode}
+                      onValueChange={setMethodCode}
+                    >
+                      {methods.map((m) => (
+                        <Radio
+                          key={m.code}
+                          value={m.code}
+                          description={m.country_name || undefined}
+                        >
+                          {m.label}
+                        </Radio>
+                      ))}
+                    </RadioGroup>
+                    {!isCard && (
+                      <div className="space-y-2">
+                        {phoneCountries.length > 1 && (
+                          <Select
+                            label={t('booking.payment.gloswitch.country')}
+                            selectedKeys={phoneCountry ? [phoneCountry] : []}
+                            onChange={(e) => setPhoneCountry(e.target.value)}
+                          >
+                            {phoneCountries.map(([code, name]) => (
+                              <SelectItem key={code}>{name}</SelectItem>
+                            ))}
+                          </Select>
+                        )}
+                        <Input
+                          type="tel"
+                          label={t('booking.payment.gloswitch.phone')}
+                          description={t('booking.payment.gloswitch.phoneHint')}
+                          value={phone}
+                          onValueChange={setPhone}
+                          inputMode="tel"
+                        />
+                      </div>
+                    )}
+                    {isCard && (
+                      <p className="text-sm text-gray-600">
+                        {t('booking.payment.gloswitch.cardRedirect')}
+                      </p>
+                    )}
+                    {message && <p className="text-sm text-danger">{message}</p>}
+                  </>
+                )}
+              </div>
+            )}
+
+            {step === 'waiting' && (
+              <div className="flex flex-col items-center gap-4 py-6 text-center">
+                <Spinner size="lg" />
+                <p className="font-medium">{t('booking.payment.gloswitch.waitingTitle')}</p>
+                <p className="text-sm text-gray-600">
+                  {t('booking.payment.gloswitch.waitingMobile')}
+                </p>
+              </div>
+            )}
+
+            {step === 'done' && (
+              <div className="py-6 text-center">
+                {outcome === 'completed' && (
+                  <p className="font-medium text-success">{t('booking.payment.success')}</p>
+                )}
+                {outcome === 'failed' && (
+                  <p className="font-medium text-danger">{t('booking.payment.notCompleted')}</p>
+                )}
+                {outcome === 'mismatch' && (
+                  <p className="text-sm text-warning">{t('booking.payment.gloswitch.mismatch')}</p>
+                )}
+                {(outcome === 'pending' || outcome === 'none') && (
+                  <p className="text-sm text-gray-600">{t('booking.payment.gloswitch.timeout')}</p>
+                )}
+              </div>
+            )}
+          </ModalBody>
+          <ModalFooter>
+            {step === 'form' && (
+              <>
+                <Button variant="light" onPress={handleClose}>
+                  {t('common.buttons.cancel', { defaultValue: 'Cancel' })}
+                </Button>
+                <Button
+                  color="primary"
+                  onPress={handlePay}
+                  isLoading={submitting}
+                  isDisabled={!canPay}
+                >
+                  {t('booking.payment.gloswitch.pay')}
+                </Button>
+              </>
+            )}
+            {step === 'done' && (
+              <>
+                {outcome === 'failed' && (
+                  <Button variant="flat" onPress={reset}>
+                    {t('booking.payment.tryAgain')}
+                  </Button>
+                )}
+                <Button color="primary" onPress={handleClose}>
+                  {t('common.buttons.close', { defaultValue: 'Close' })}
+                </Button>
+              </>
+            )}
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
     </div>
   );
 };

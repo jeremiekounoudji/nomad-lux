@@ -293,6 +293,23 @@
     }
   },
   "payment": {
+    "gloswitch": {
+          "title": "Pay for your booking",
+          "chooseMethod": "Choose how to pay",
+          "country": "Country of your number",
+          "phone": "Mobile money number",
+          "phoneHint": "You will receive a prompt on this phone to approve the payment.",
+          "cardRedirect": "You will be redirected to a secure page to enter your card details.",
+          "pay": "Pay now",
+          "waitingTitle": "Payment initiated",
+          "waitingMobile": "Check your phone and approve the payment with your mobile money PIN. Please do not close this window.",
+          "timeout": "We have not received confirmation yet. If you approved the payment, your booking will update automatically within a few minutes.",
+          "mismatch": "The amount received does not match this booking. Our team will review it; please contact support.",
+          "confirming": "Confirming your payment...",
+          "backToBookings": "Back to my bookings",
+          "noMethods": "No payment method is available at the moment.",
+          "loadFailed": "Could not load the payment methods."
+    },
     "description": "Booking payment for {{title}}",
     "createRecordFailed": "Failed to create payment record",
     "initFailed": "Payment initialization failed",
@@ -302,17 +319,13 @@
     "declinedWithReason": "Payment declined: {{reason}}",
     "failedWithCode": "Payment failed: {{code}}",
     "openModalFailed": "Failed to open payment modal",
-    "payWithFedaPay": "Pay with FedaPay",
     "unknownReason": "Unknown reason",
     "transactionDeclined": "Transaction declined",
     "completionFailed": "Payment completion failed",
     "methods": {
       "card": "Credit/Debit Card",
       "paypal": "PayPal",
-      "bankTransfer": "Bank Transfer",
-      "fedapayCard": "FedaPay Card",
-      "fedapayMobile": "Mobile Money",
-      "fedapayBank": "FedaPay Bank Transfer"
+      "bankTransfer": "Bank Transfer"
     },
     "security": "Your payment information is secure and encrypted",
     "processing": "Processing payment...",

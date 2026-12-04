@@ -15,7 +15,7 @@ A modern, Instagram-inspired luxury property booking platform built with React, 
 - **Property Management**: Advanced search, filtering, and booking system
 - **User Authentication**: Secure sign-up/sign-in with email verification
 - **Notifications**: In-app notifications driven by database triggers
-- **Payment Integration**: Mobile money and card payments with FedaPay (server-verified)
+- **Payment Integration**: Mobile money and card payments with Tindorah Gloswitch (server-initiated and server-verified)
 - **Review System**: Comprehensive rating and review management
 - **Geolocation Services**: OpenStreetMap/Leaflet maps with location-based search
 
@@ -40,7 +40,7 @@ A modern, Instagram-inspired luxury property booking platform built with React, 
 Frontend:     React 18 + TypeScript + Vite
 Styling:      Tailwind CSS + Hero UI Components
 Backend:      Supabase (PostgreSQL + Auth + Storage + Edge Functions)
-Payments:     FedaPay (verified server-side by Supabase Edge Functions)
+Payments:     Tindorah Gloswitch (called only from Supabase Edge Functions)
 Maps:         Leaflet + OpenStreetMap
 Deployment:   Vercel (Frontend) + Supabase (Backend)
 ```
@@ -76,7 +76,7 @@ nomad-lux/
 - Node.js 18+ and npm/yarn
 - Git
 - Supabase account
-- FedaPay account (for payments)
+- Tindorah Gloswitch merchant account (for payments)
 
 ### **Installation**
 ```bash
@@ -93,7 +93,7 @@ cp .env.example .env.local
 # Configure your environment variables in .env.local
 # VITE_SUPABASE_URL=your_supabase_url
 # VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
-# VITE_FEDAPAY_SANDBOX_PUBLIC_KEY=your_fedapay_public_key
+# VITE_PROJECT_ID=your_project_ref
 
 # Start development server
 npm run dev

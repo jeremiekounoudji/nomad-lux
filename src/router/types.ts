@@ -34,6 +34,7 @@ export const ROUTES = {
   BOOKING_REQUESTS: '/booking-requests',
   SEARCH: '/search',
   WALLET: '/wallet',
+  PAYMENT_RETURN: '/payment/return',
   PROFILE: '/profile',
   HELP: '/help',
   TERMS: '/terms',

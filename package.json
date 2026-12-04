@@ -22,7 +22,6 @@
       "@internationalized/date": "^3.8.2",
       "@supabase/supabase-js": "^2.50.0",
       "@types/react-router-dom": "^5.3.3",
-      "fedapay-reactjs": "^1.1.2",
       "framer-motion": "^11.18.2",
       "i18next": "^25.3.2",
       "i18next-browser-languagedetector": "^8.2.0",

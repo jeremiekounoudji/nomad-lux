@@ -35,7 +35,6 @@ module.exports = {
         VITE_SUPABASE_URL: 'https://test.supabase.co',
         VITE_SUPABASE_ANON_KEY: 'test-key',
         VITE_PROJECT_ID: 'test-project',
-        VITE_FEDAPAY_SANDBOX_PUBLIC_KEY: 'test-fedapay-key',
         NODE_ENV: 'test'
       }
     }

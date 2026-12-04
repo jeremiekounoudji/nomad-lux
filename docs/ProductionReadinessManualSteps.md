@@ -1,60 +1,82 @@
 # Production Readiness: Manual Steps
 
 Things that need you (accounts, secrets, dashboards). Do them in order. Project ref: `hdeklulcgzuhbdusasky`.
+Payments go through **Tindorah Gloswitch** (mobile money and card). FedaPay has been removed from the app.
 
 ## 0. What was already changed on the live Supabase project
-Applied through MCP (migrations `security_01` to `security_04`, visible under Database, Migrations):
+Applied through MCP (visible under Database, Migrations; there are no SQL files in the repo):
 - RLS enabled on all 14 public tables with least-privilege policies.
-- Guard triggers: users cannot change their own role/status/ratings; booking status moves are restricted by role; property status is admin-controlled; payment records can only be created as `pending` with the exact booking amount.
+- Guard triggers: users cannot change their own role/status/ratings; booking status moves are restricted by role; property status is admin-controlled.
 - `anon` can no longer run any function or read any table, except reviews and translations.
-- `update_admin_setting` and `admin_process_refund` now require an admin.
-- Dropped `get_anon_key`, `get_edge_function_url`, `notify_edge_function` (nothing used them).
-- Edge functions deployed: `approvePayout` (rewritten), `verify-fedapay-payment` (new), `fedapay-webhook` (new, no JWT, signature-verified).
+- `update_admin_setting` and `admin_process_refund` require an admin.
+- Profiles are created by the `on_auth_user_created` trigger on `auth.users`.
+- **Gloswitch payments:** `payment_method_enum` gained `gloswitch_card` and `gloswitch_mobile_money`. Clients can no longer insert or update `payment_records` at all (read only); the edge functions write them with the service role.
+- Edge functions deployed: `gloswitch-payments` (JWT on: methods, initiate, verify, refund), `gloswitch-webhook` (no JWT, signature-verified), `approvePayout` (rewritten).
+- The function sources are **not** in the repo (the `supabase/` folder was removed on purpose). Download copies with `supabase functions download <name> --project-ref hdeklulcgzuhbdusasky` if you want them in git.
 
 **Rollback** (SQL editor), if the app breaks and you need time to debug:
 ```sql
--- Re-open a single table
-ALTER TABLE public.<table> DISABLE ROW LEVEL SECURITY;
--- Remove a guard trigger
-DROP TRIGGER trg_guard_bookings_write ON public.bookings;
+ALTER TABLE public.<table> DISABLE ROW LEVEL SECURITY;      -- re-open one table
+DROP TRIGGER trg_guard_bookings_write ON public.bookings;    -- remove one guard trigger
 ```
 
 ## 1. Rotate and remove leaked secrets (do this first)
-The old setup required `VITE_FEDAPAY_SANDBOX_SECRET_KEY` and `VITE_ADMIN_TEST_PASSWORD`. Anything `VITE_*` is public in the built JS.
-1. FedaPay dashboard, API keys: regenerate the sandbox secret key (and the live one if it was ever used).
+The old setup shipped secrets in `VITE_*` variables (FedaPay secret keys, an admin test login). Anything `VITE_*` is public in the built JS.
+1. FedaPay dashboard: revoke/regenerate the API keys (sandbox and live) since they were exposed. After this, FedaPay is no longer needed.
 2. Change the password of the admin account whose credentials were in `VITE_ADMIN_TEST_*`.
-3. In your local `.env`, Vercel/host env vars: delete `VITE_FEDAPAY_SANDBOX_SECRET_KEY`, `VITE_FEDAPAY_PRODUCTION_SECRET_KEY`, `VITE_*_WEBHOOK_SECRET`, `VITE_ADMIN_TEST_EMAIL`, `VITE_ADMIN_TEST_PASSWORD`.
-4. Keep only the variables in `.env.example`. Set `VITE_FEDAPAY_ENV=sandbox` for now.
-5. If an old build was published, redeploy so the old bundle is gone, and assume the old keys leaked (hence step 1).
+3. In your local `.env` and in your hosting environment variables, delete every `VITE_FEDAPAY_*`, `VITE_ADMIN_TEST_EMAIL` and `VITE_ADMIN_TEST_PASSWORD`. Keep only the variables in `.env.example` (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_PROJECT_ID`).
+4. If an old build was published, redeploy so the old bundle is gone.
 
-## 2. Edge function secrets
+## 2. Get Gloswitch credentials
+From the Gloswitch dashboard (live) and the Gloswitch test dashboard (sandbox), API Settings:
+- an **API key** for each environment,
+- the **webhook signing secret** (created in step 4).
+
+**Sandbox network note:** the Gloswitch test API (`gsp-api.test.tindorah.com`) was behind your WireGuard VPN when the WordPress plugin was built. Supabase edge functions run on the public internet, so they cannot reach it unless Gloswitch opens it. Before testing, ask the Gloswitch team to make the test API reachable from the internet (or allow-list Supabase's egress), otherwise test with the live API and a very small amount.
+
+## 3. Edge function secrets
 Supabase dashboard, Edge Functions, Secrets, add:
 | Name | Value |
 |---|---|
-| `FEDAPAY_SECRET_KEY` | the NEW secret key from step 1 (`sk_sandbox_...`) |
-| `FEDAPAY_ENV` | `sandbox` (switch to `live` at launch) |
-| `FEDAPAY_WEBHOOK_SECRET` | from step 3 |
-| `ALLOWED_ORIGINS` | your app origins, comma separated, e.g. `https://app.yourdomain.com,http://localhost:5173` |
+| `GLOSWITCH_API_KEY` | the key for the environment you are using |
+| `GLOSWITCH_ENV` | `sandbox` (test API) or `live` |
+| `GLOSWITCH_WEBHOOK_SECRET` | the signing secret from step 4 |
+| `APP_URL` | public URL of the frontend, e.g. `https://app.yourdomain.com` (used for the card return URL `/payment/return`) |
+| `ALLOWED_ORIGINS` | allowed browser origins, comma separated, e.g. `https://app.yourdomain.com,http://localhost:5173` |
 
-Until `FEDAPAY_SECRET_KEY` is set, `verify-fedapay-payment` returns 502 and **no payment can be confirmed**. That is the safe failure mode.
+Optional: `GLOSWITCH_API_BASE_URL` overrides the API host (for a proxy or a different test host).
+Until `GLOSWITCH_API_KEY` and `APP_URL` are set, paying fails with a clear error and nothing is marked paid. That is the safe failure mode.
 
-## 3. Register the FedaPay webhook
-1. FedaPay dashboard, Webhooks, add endpoint:
-   `https://hdeklulcgzuhbdusasky.supabase.co/functions/v1/fedapay-webhook`
-2. Events: `transaction.approved`, `transaction.declined`, `transaction.canceled`.
-3. Copy the endpoint secret (`wh_sandbox_...`) into `FEDAPAY_WEBHOOK_SECRET` (step 2).
-4. The signature format (`X-FEDAPAY-SIGNATURE: t=...,s=...`, HMAC-SHA256 of `t.payload`) follows FedaPay's docs, but confirm it in the sandbox (step 4). A wrong format shows up as HTTP 400 "Invalid signature" in the FedaPay delivery log.
+## 4. Register the webhook in Gloswitch
+1. Gloswitch dashboard, Webhooks, add this URL:
+   `https://hdeklulcgzuhbdusasky.supabase.co/functions/v1/gloswitch-webhook`
+2. Select the payment and refund events.
+3. Copy the signing secret into `GLOSWITCH_WEBHOOK_SECRET` (step 3).
+4. How it is verified: header `X-Webhook-Signature` = `sha256=` + hex HMAC-SHA256 of `{X-Webhook-Timestamp}.{event_type}.{X-Webhook-Id}` with your secret; timestamps more than 5 minutes off are rejected; then the payment is re-fetched from the Gloswitch API, so the webhook body is never trusted. This is the scheme the WordPress plugin settled on. Still to confirm with Gloswitch (same open items as the plugin): that `event_type` is a top-level body field, and the exact refund event names.
 
-## 4. End-to-end test in sandbox
-1. Sign up two users (a host and a guest), create a listing, approve it as admin.
-2. Guest books, host accepts, guest pays with a FedaPay sandbox number.
-3. Expect: `payment_records.payment_status = completed`, booking `completed`, host wallet updated.
-4. Check Edge Functions, Logs for `verify-fedapay-payment` and `fedapay-webhook` (no errors).
-5. Try paying then closing the browser tab early: the webhook alone should settle it.
-6. Failure case: cancel at the FedaPay dialog, booking should become `payment-failed`.
-7. `custom_metadata` on the widget transaction is how a payment is matched to our record. If the webhook logs "no payment_intent_id metadata", FedaPay dropped it: tell me and I will switch to creating the transaction server side.
+## 5. How a payment works now (for testing and debugging)
+1. Guest taps **Pay now** on an accepted booking, the app calls `gloswitch-payments` (`methods`) and shows the methods your Gloswitch account allows.
+2. `initiate`: the server reads the amount from the booking (never from the browser), saves a pending `payment_records` row, then calls `POST /payments/initiate` with order id `nl-<booking id>-<attempt>`.
+3. Mobile money: the buyer approves on their phone while the app polls `verify` every 4 seconds. Card: the buyer is redirected to the Gloswitch page, then returns to `/payment/return`.
+4. `verify` and the webhook both call `GET /payments/verify/{reference}`. Only `status = success` with an amount and currency that cover the booking completes it (booking becomes `completed`, as before). A wrong amount puts the record in `processing` for manual review.
+5. Refunds: the admin refund screen calls `refund`, which sends `POST /payments/refunds`. Gloswitch settles refunds asynchronously; the webhook then marks the request `processed`.
 
-## 5. Auth settings (Supabase dashboard)
+## 6. End-to-end test
+1. Sign up a host and a guest, create a listing, approve it as admin.
+2. Guest books, host accepts, guest pays with a mobile money number of the sandbox (or a tiny live amount).
+3. Expect: `payment_records.payment_status = completed`, `payment_provider = gloswitch`, booking `completed`, host wallet updated.
+4. Edge Functions, Logs: check `gloswitch-payments` and `gloswitch-webhook` for errors. A 401 on the webhook means a wrong secret or a different signed string; a 500 "misconfigured" means the secret is missing.
+5. Pay, then close the browser tab early: the webhook alone should settle it (or the next `verify`).
+6. Failure case: refuse the prompt on the phone; the booking should become `payment-failed` and **Retry payment** should work (each attempt gets a new order id).
+7. Card payment: pay with a test card and check you land on `/payment/return` and then on My Bookings.
+8. Refund: cancel a paid booking, approve the refund in the admin refund screen, confirm the request goes to `approved` and later `processed`.
+9. If the payment method list is empty, the response shape of `GET /payment-methods` differs from what the parser expects (same open item as the plugin): send me one real response and I will adjust it.
+
+## 7. Clean up FedaPay leftovers
+- Supabase dashboard, Edge Functions: delete `verify-fedapay-payment`, `fedapay-webhook` and `create-fedapay-payment-intent` (they cannot be deleted through the tools I have).
+- Old `payment_records` made with FedaPay stay in the database for history; the app only refunds Gloswitch payments, so refund old FedaPay ones in FedaPay by hand.
+
+## 8. Auth settings (Supabase dashboard)
 - **Confirm email:** profile creation now happens in a database trigger (`on_auth_user_created`), so signup works with confirmation on or off. Recommended for production: turn confirmation ON.
 - Authentication, Providers, Email: set OTP expiry to 3600 seconds or less.
 - Authentication, Password security: enable **Leaked password protection** (needs the Pro plan) and raise the minimum password length.
@@ -62,7 +84,7 @@ Until `FEDAPAY_SECRET_KEY` is set, `verify-fedapay-payment` returns 502 and **no
 - Authentication, Email templates: check the "Reset password" template is enabled and branded.
 - Authentication, Rate limits: keep defaults or tighten.
 
-## 6. Create admin accounts by hand
+## 9. Create admin accounts by hand
 Self-registration is removed and blocked in the database. To make an admin:
 1. Have the person sign up normally in the app.
 2. SQL editor:
@@ -71,25 +93,25 @@ update public.users set user_role = 'admin' where email = 'person@example.com';
 ```
 3. Use `'super_admin'` only for owners. Run the statement as the dashboard SQL editor (it bypasses the guard because it is not a client session).
 
-## 7. Review the payout functions
+## 10. Review the payout functions
 `requestPayout` and `request-payout` are deployed but their source is not readable through the API and not in git. They run with the service role.
 1. Install the CLI and log in: `npm i -g supabase`, then `supabase login`.
-2. `supabase functions download requestPayout --project-ref hdeklulcgzuhbdusasky` (same for `request-payout`, `create-fedapay-payment-intent`).
+2. `supabase functions download requestPayout --project-ref hdeklulcgzuhbdusasky` (same for `request-payout`).
 3. Check each one: verifies the JWT, derives the user from it (never from the request body), checks the wallet balance server side.
 4. Delete whichever of `requestPayout` / `request-payout` the app does not call (the app calls `requestPayout`).
 5. Put the downloaded sources in git under `supabase/functions/` (the folder was deleted at your request; recreate it when you do this).
 
-## 8. Database operations
+## 11. Database operations
 - Dashboard, Settings, Infrastructure: **upgrade Postgres** (security patches pending).
 - Dashboard, Database, Backups: enable daily backups; enable Point-in-Time Recovery before taking real money.
-- Create a second Supabase project (or use Branching) as **staging**, and use sandbox FedaPay keys there. Only production gets live keys.
+- Create a second Supabase project (or use Branching) as **staging**, and use the Gloswitch sandbox key there. Only production gets live keys.
 - Optional hardening: move `pg_net` out of `public` (Database, Extensions).
 
-## 9. Hosting
+## 12. Hosting
 - Deploy the frontend (Vercel config is in `vercel.json`). Set the variables from `.env.example` in the host's environment settings.
-- Add your production domain to `ALLOWED_ORIGINS` (step 2).
+- Add your production domain to `ALLOWED_ORIGINS` (step 3).
 - Run the CI workflow once on GitHub and make the `build` job a required check.
 
-## 10. Smoke-test list after all steps
+## 13. Smoke-test list after all steps
 Sign up, log in, edit profile, upload avatar, create listing, admin approves, search, like, book, host accepts, pay, cancel + refund, review, wallet, payout request, admin approves payout, notifications, switch language.
 If something fails with "permission denied" or "new row violates row-level security", send me the screen/URL and I will adjust the policy.

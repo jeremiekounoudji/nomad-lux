@@ -24,6 +24,7 @@ import TermsPage from '../pages/TermsPage';
 import WalletPage from '../pages/WalletPage';
 import ProfilePage from '../pages/ProfilePage';
 import PropertyDetailPage from '../pages/PropertyDetailPage';
+import PaymentReturnPage from '../pages/PaymentReturnPage';
 
 // Layout imports
 import MainLayout from '../components/layout/MainLayout';
@@ -67,6 +68,7 @@ const routes = [
           { path: ROUTES.BOOKING_REQUESTS, element: <BookingRequestsPage /> },
           { path: ROUTES.SEARCH, element: <SearchPage /> },
           { path: ROUTES.WALLET, element: <WalletPage /> },
+          { path: ROUTES.PAYMENT_RETURN, element: <PaymentReturnPage /> },
           { path: ROUTES.PROFILE, element: <ProfilePage /> },
           { path: '*', element: <Navigate to={ROUTES.HOME} replace /> },
         ],

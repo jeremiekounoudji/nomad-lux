@@ -294,6 +294,23 @@
     "specialRequests": "Demandes Spéciales"
   },
   "payment": {
+    "gloswitch": {
+          "title": "Payer votre réservation",
+          "chooseMethod": "Choisissez votre moyen de paiement",
+          "country": "Pays de votre numéro",
+          "phone": "Numéro Mobile Money",
+          "phoneHint": "Vous recevrez une demande de validation sur ce téléphone.",
+          "cardRedirect": "Vous serez redirigé vers une page sécurisée pour saisir les informations de votre carte.",
+          "pay": "Payer maintenant",
+          "waitingTitle": "Paiement initié",
+          "waitingMobile": "Vérifiez votre téléphone et validez le paiement avec votre code PIN Mobile Money. Ne fermez pas cette fenêtre.",
+          "timeout": "Nous n'avons pas encore reçu de confirmation. Si vous avez validé le paiement, votre réservation sera mise à jour automatiquement dans quelques minutes.",
+          "mismatch": "Le montant reçu ne correspond pas à cette réservation. Notre équipe va l'examiner ; veuillez contacter le support.",
+          "confirming": "Confirmation de votre paiement...",
+          "backToBookings": "Retour à mes réservations",
+          "noMethods": "Aucun moyen de paiement n'est disponible pour le moment.",
+          "loadFailed": "Impossible de charger les moyens de paiement."
+    },
     "description": "Paiement de la réservation pour {{title}}",
     "createRecordFailed": "Échec de la création de l'enregistrement de paiement",
     "initFailed": "Échec de l'initialisation du paiement",
@@ -303,17 +320,13 @@
     "declinedWithReason": "Paiement refusé : {{reason}}",
     "failedWithCode": "Paiement échoué : {{code}}",
     "openModalFailed": "Échec de l'ouverture de la fenêtre de paiement",
-    "payWithFedaPay": "Payer avec FedaPay",
     "unknownReason": "Raison inconnue",
     "transactionDeclined": "Transaction refusée",
     "completionFailed": "Échec de la finalisation du paiement",
     "methods": {
       "card": "Carte de crédit/débit",
       "paypal": "PayPal",
-      "bankTransfer": "Virement bancaire",
-      "fedapayCard": "Carte FedaPay",
-      "fedapayMobile": "Mobile Money",
-      "fedapayBank": "Virement FedaPay"
+      "bankTransfer": "Virement bancaire"
     },
     "security": "Vos informations de paiement sont sécurisées et cryptées",
     "processing": "Traitement du paiement...",
